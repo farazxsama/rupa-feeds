@@ -26,14 +26,21 @@ function validate(v: Values): Errors {
 }
 
 /**
- * NOT CONNECTED YET — this is the single place to wire the form to a backend
- * (API route, email service, CRM…). It must resolve on success and throw on
- * failure; the form already shows the matching success / error message.
+ * Submits the contact inquiry to the backend database API.
  */
 async function submitContact(values: Values): Promise<void> {
-  void values;
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  const res = await fetch("/api/contact", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(values),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.error || "Failed to submit message");
+  }
 }
+
 
 const inputCls =
   "mt-2 block w-full rounded-xl border bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition-colors focus:outline-none focus:ring-2 focus:ring-pond-500/40";

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
-import { productDetails } from "@/config/productDetails";
+import { getProductDetails } from "@/lib/data";
 import { about } from "@/config/about";
 import { site } from "@/config/site";
 
+export const dynamic = "force-dynamic";
+
 /**
- * PRODUCTS — listing page for the three feeds. Cards and specs are read from
- * config/productDetails.ts (the same source as the detail pages); the range
- * copy below reuses wording from config/about.ts. Informational only.
+ * PRODUCTS — dynamic listing page for feeds loaded from PostgreSQL.
  */
 const range = {
   eyebrow: "Our products",
@@ -24,7 +24,9 @@ export const metadata: Metadata = {
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 const blueTile = { background: "linear-gradient(140deg, #2f2ee0 0%, #030378 100%)" };
 
-export default function ProductsPage() {
+export default async function ProductsPage() {
+  const productDetails = await getProductDetails();
+
   return (
     <>
       <Navbar />

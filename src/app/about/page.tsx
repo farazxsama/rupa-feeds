@@ -2,18 +2,21 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { Testimonials } from "@/components/sections/Testimonials";
-import { about } from "@/config/about";
+import { getAboutContent } from "@/lib/data";
+import { about as defaultAbout } from "@/config/about";
 import { site } from "@/config/site";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "About Us — Rupa Feeds",
-  description: about.hero.body,
+  description: defaultAbout.hero.body,
 };
 
 /**
- * ABOUT US — a plain static page (no 3D, no scroll animation). All copy and
- * image paths live in config/about.ts.
+ * ABOUT US — dynamically loaded from PostgreSQL with config fallback.
  */
+
 
 /** Real image when a path is configured, otherwise a clearly-labelled placeholder block. */
 function Picture({ src, label, className = "" }: { src: string | null; label: string; className?: string }) {
@@ -104,8 +107,11 @@ function SocialIcon({ name }: { name: string }) {
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
-export default function AboutPage() {
-  const { hero, intro, why, purpose, journey, values, csr, certifications } = about;
+export default async function AboutPage() {
+  const about = await getAboutContent();
+  const { hero, intro, why, purpose, journey, values, csr } = about;
+  const certifications = (defaultAbout as any).certifications || [];
+
 
   return (
     <>

@@ -1,0 +1,187 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model AdminUser {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String   @default("Admin")
+  role      String   @default("superadmin")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model SiteSetting {
+  id                    String   @id @default("default")
+  brandName             String   @default("Rupa Feeds")
+  logoImage             String   @default("/img/rupa-logo.png")
+  email1                String   @default("Rupafeed@gmail.com")
+  email2                String?  @default("support@rupafeeds.com")
+  phone1                String   @default("94404 31234")
+  phone2                String?  @default("93948 90946")
+  whatsapp              String?  @default("+919398490946")
+  address               String   @default("Madepalle, Eluru, Andhra Pradesh 534004")
+  
+  heroEyebrow           String   @default("Rupa Feeds")
+  heroTitle             String   @default("Nutrition That Moves With Your Pond")
+  heroBody              String   @default("Specialized fish feed designed for different feeding zones and aquaculture needs.")
+  heroPrimaryCtaLabel   String   @default("Explore Our Feeds")
+  heroPrimaryCtaHref    String   @default("#story-floating")
+  heroSecondaryCtaLabel String   @default("Discover Rupa Feeds")
+  heroSecondaryCtaHref  String   @default("#why-rupa")
+  heroScrollHint        String   @default("Scroll to dive in")
+
+  diveTitle             String   @default("Below the surface")
+  diveBody              String   @default("Every pond has layers. Different fish feed at different depths — so the right feed has to reach the right zone.")
+
+  brandReturnTitle      String   @default("Feed With Purpose. Grow With Confidence.")
+  brandReturnBody       String   @default("Three feeds. Three feeding zones. One partner for your pond.")
+
+  overviewEyebrow       String   @default("Our feeds")
+  overviewTitle         String   @default("Choose the feed that fits your pond")
+
+  whyEyebrow            String   @default("Why Rupa")
+  whyTitle              String   @default("Built around how ponds actually feed")
+  whyPoints             Json
+
+  finalCtaTitle         String   @default("Discover the Right Feed for Your Aquaculture")
+  finalCtaBody          String   @default("Tell us about your pond and we will help you choose between floating, sinking and polyculture feed.")
+  finalCtaButtonLabel   String   @default("Explore Products")
+  finalCtaButtonHref    String   @default("/products")
+  finalCtaSecLabel      String   @default("Contact Us")
+  finalCtaSecHref       String   @default("/contact")
+
+  footerNote            String   @default("All Rights Reserved.")
+  facebookUrl           String?  @default("https://www.facebook.com/Rupafeeds/")
+  twitterUrl            String?  @default("https://x.com/RUPA_PELLETS")
+  instagramUrl          String?  @default("https://www.instagram.com/rupa_feeds/?hl=en")
+  youtubeUrl            String?  @default("https://www.youtube.com/@RUPAFEEDS")
+  whatsappUrl           String?  @default("https://wa.me/919440431234")
+
+  updatedAt             DateTime @updatedAt
+}
+
+model Product {
+  id                 String   @id @default(cuid())
+  code               String   @unique // floating | sinking | polyculture
+  slug               String   @unique // floating-feeds | sinking-feeds | poly-culture-feeds
+  name               String
+  zone               String
+  tagline            String
+  description        String
+  cardDescription    String
+  features           Json     // string[]
+  indicators         Json?    // string[] e.g. ["Fish", "Shrimp"]
+  accent             String   @default("#C8913A")
+  packagingTexture   String?
+  image              String?
+  imageAlt           String?
+  specs              Json     // { label: string, value: string }[]
+  overviewTitle      String?
+  overviewParagraphs Json?    // string[]
+  variantsTitle      String?
+  variants           Json?    // { name: string, summary: string, points: string[] }[]
+  benefitsTitle      String?
+  benefits           Json?    // { title: string, body?: string }[]
+  howTitle           String?
+  howIntro           String?
+  howSteps           Json?    // { title: string, body: string }[]
+  speciesTitle       String?
+  speciesIntro       String?
+  speciesList        Json?    // string[]
+  speciesNote        String?
+  whyTitle           String?
+  whyBody            String?
+  whyPoints          Json?    // string[]
+  order              Int      @default(0)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String
+  address   String
+  phone     String
+  email     String
+  mapSrc    String   @db.Text
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String
+  role      String?
+  quote     String   @db.Text
+  stars     Int      @default(5)
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AboutPage {
+  id              String   @id @default("default")
+  heroEyebrow     String   @default("About us")
+  heroTitle       String   @default("About Rupa Feeds")
+  heroBody        String   @default("A fast-growing aquaculture nutrition company committed to delivering high-quality fish feed solutions that help farmers achieve higher productivity and profitability.")
+  heroImage       String?  @default("/img/about-banner.jpeg")
+
+  introEyebrow    String   @default("Who we are")
+  introTitle      String   @default("Nutrition built for Indian aquaculture")
+  introParagraphs Json     // string[]
+  introImage      String?  @default("/img/about-intro.jpeg")
+
+  whyTitle        String   @default("Why farmers choose RUPA FEEDS")
+  whyPoints       Json     // string[]
+  whyClosing      String   @default("Today, RUPA FEEDS continues to expand its presence across India, helping farmers maximize productivity while contributing to the growth of the aquaculture sector.")
+  whyMotto        String   @default("Our mission is simple: Deliver Superior Nutrition for Better Growth, Better Harvests, and Better Profits.")
+
+  missionTitle    String   @default("Our Mission")
+  missionBody     String   @default("To empower fish farmers with high-quality nutrition that ensures healthy fish growth and maximum returns.")
+  visionTitle     String   @default("Our Vision")
+  visionBody      String   @default("To become India's most trusted aquaculture feed brand through innovation, quality, and customer satisfaction.")
+
+  journeyTitle    String   @default("Our Journey")
+  milestones      Json     // { year: string, title: string, body: string }[]
+
+  valuesTitle     String   @default("Our Core Values")
+  values          Json     // { icon: "trophy"|"handshake"|"bulb", title: string, body: string }[]
+
+  csrTitle        String   @default("Corporate Social Responsibility")
+  csrBody         String   @default("Follow our work with farmers and the aquaculture community.")
+
+  updatedAt       DateTime @updatedAt
+}
+
+model ContactInquiry {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String
+  phone     String
+  subject   String
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model MediaItem {
+  id           String   @id @default(cuid())
+  filename     String
+  originalName String
+  url          String
+  mimeType     String
+  size         Int
+  createdAt    DateTime @default(now())
+}

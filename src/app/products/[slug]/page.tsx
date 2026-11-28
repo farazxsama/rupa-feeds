@@ -2,28 +2,22 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
-import { productDetails, getProductDetail } from "@/config/productDetails";
+import { getProductBySlug, getProductDetails } from "@/lib/data";
 import { about } from "@/config/about";
 import { site } from "@/config/site";
 
-/**
- * PRODUCT DETAILS — one static template for every entry in
- * config/productDetails.ts (/products/floating-feeds, /products/sinking-feeds,
- * /products/poly-culture-feeds). Informational only: no cart or checkout.
- */
+export const dynamic = "force-dynamic";
+export const dynamicParams = true;
+
 type Params = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return productDetails.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const product = getProductDetail((await params).slug);
+  const { slug } = await params;
+  const product = await getProductBySlug(slug);
   if (!product) return {};
   return { title: `${product.name} — Rupa Feeds`, description: product.intro };
 }
+
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 const blueTile = { background: "linear-gradient(140deg, #2f2ee0 0%, #030378 100%)" };
@@ -69,11 +63,14 @@ function SectionHeading({ eyebrow, title, id, center = false, light = false }: {
 }
 
 export default async function ProductPage({ params }: Params) {
-  const product = getProductDetail((await params).slug);
+  const { slug } = await params;
+  const product = await getProductBySlug(slug);
   if (!product) notFound();
-  const related = productDetails.filter((p) => p.slug !== product.slug);
+  const allProducts = await getProductDetails();
+  const related = allProducts.filter((p) => p.slug !== product.slug);
   const { overview, variants, benefits, how, species, why } = product;
   const detailedBenefits = benefits.items.some((b) => b.body);
+
 
   return (
     <>

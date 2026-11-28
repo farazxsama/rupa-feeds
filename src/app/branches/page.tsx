@@ -2,15 +2,18 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
-import { branches, branchesPage } from "@/config/branches";
+import { getBranches } from "@/lib/data";
+import { branchesPage } from "@/config/branches";
 import { site } from "@/config/site";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Our Branches — Rupa Feeds",
   description: branchesPage.hero.body,
 };
 
-/** BRANCHES — static page; every branch detail lives in config/branches.ts. */
+/** BRANCHES — dynamically loaded from PostgreSQL with config fallback. */
 
 const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
@@ -38,8 +41,10 @@ function Row({ icon, label, children }: { icon: string; label: string; children:
 
 const linkCls = "break-words font-medium text-pond-900 underline-offset-4 hover:text-pond-700 hover:underline";
 
-export default function BranchesPage() {
+export default async function BranchesPage() {
+  const branches = await getBranches();
   const { hero, cta } = branchesPage;
+
 
   return (
     <>
