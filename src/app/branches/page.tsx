@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
+import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { getBranches } from "@/lib/data";
 import { branchesPage } from "@/config/branches";
 import { site } from "@/config/site";
@@ -95,7 +96,7 @@ export default async function BranchesPage() {
             <div className="mx-auto max-w-2xl text-center">
               <p className="eyebrow text-pond-500">Branch network</p>
               <h2 id="branch-list-title" className="mt-4 font-display text-3xl font-medium leading-tight text-ink sm:text-4xl">
-                Our {branches.length} branches
+                Our Branches
               </h2>
               <span aria-hidden="true" className="mx-auto mt-5 block h-1 w-16 rounded-full" style={{ background: "linear-gradient(90deg, #2f2ee0, #5b5af0)" }} />
             </div>
@@ -163,6 +164,7 @@ export default async function BranchesPage() {
             </div>
           </div>
         </section>
+        <PreFooterSections />
       </main>
       <Footer />
     </>

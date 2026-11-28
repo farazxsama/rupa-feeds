@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
-import { Testimonials } from "@/components/sections/Testimonials";
+import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { getAboutContent } from "@/lib/data";
 import { about as defaultAbout } from "@/config/about";
-import { site } from "@/config/site";
 
 export const dynamic = "force-dynamic";
 
@@ -109,51 +109,54 @@ const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
 
 export default async function AboutPage() {
   const about = await getAboutContent();
-  const { hero, intro, why, purpose, journey, values, csr } = about;
-  const certifications = (defaultAbout as any).certifications || [];
+  const { intro, why, journey, values, csr } = about;
 
+  const quickLinks = [
+    {
+      title: "Our Products",
+      href: "/products",
+      eyebrow: "01",
+      body: "Explore our specialized range of floating, sinking, and polyculture feeds engineered for optimal fish nutrition, better FCR, and pond productivity.",
+      cta: "Explore our feeds",
+      icon: (
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <path d="M2 17l10 5 10-5" />
+          <path d="M2 12l10 5 10-5" />
+        </svg>
+      ),
+    },
+    {
+      title: "Our Branches",
+      href: "/branches",
+      eyebrow: "02",
+      body: "Find our nearest branch and distribution network across key aquaculture regions for reliable feed supply, technical guidance, and farmer support.",
+      cta: "Find a branch near you",
+      icon: (
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
+          <circle cx="12" cy="9.5" r="2.5" />
+        </svg>
+      ),
+    },
+  ];
 
   return (
     <>
       <Navbar />
-      <main id="main" className="bg-blue-100">
-        {/* Hero */}
-        <section
-          aria-labelledby="about-title"
-          className="relative overflow-hidden pt-16 text-white"
-          style={{ background: "radial-gradient(120% 140% at 15% 0%, #0504aa 0%, #030378 50%, #020250 100%)" }}
-        >
-          <div className={`${wrap} grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:py-24`}>
-            <div>
-              <nav aria-label="Breadcrumb" className="text-sm text-white/65">
-                <a href="/" className="hover:text-white">
-                  Home
-                </a>
-                <span className="mx-2" aria-hidden="true">
-                  /
-                </span>
-                <span aria-current="page" className="text-white">
-                  About
-                </span>
-              </nav>
-              <p className="eyebrow mt-8 text-pond-300">{hero.eyebrow}</p>
-              <h1 id="about-title" className="mt-4 font-display text-[2.6rem] font-medium leading-[1.05] sm:text-6xl">
-                {hero.title}
-              </h1>
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{hero.body}</p>
-              <div className="mt-9 flex flex-wrap gap-3">
-                <a href="/products" className="btn-primary">
-                  Explore Products
-                </a>
-                <a href={site.navCta.href} className="btn-ghost">
-                  {site.navCta.label}
-                </a>
-              </div>
-            </div>
-            <div className="aspect-[4/3] overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_70px_-30px_rgba(0,0,0,0.6)]">
-              <Picture src={hero.image} label={hero.imageLabel} />
-            </div>
-          </div>
+      <main id="main" className="bg-white">
+        {/* Hero: full-screen background video only */}
+        <section aria-label="About Rupa Feeds" className="relative h-screen w-full overflow-hidden">
+          <video
+            src="/video/about-page-video.mp4"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="auto"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
         </section>
 
         {/* About + why farmers choose us */}
@@ -164,7 +167,7 @@ export default async function AboutPage() {
               <h2 id="intro-title" className="mt-4 font-display text-4xl font-medium leading-tight text-ink sm:text-5xl">
                 {intro.title}
               </h2>
-              <div className="mt-7 space-y-5 text-base leading-relaxed text-ink/75 sm:text-[17px]">
+              <div className="mt-7 space-y-5 text-base leading-relaxed text-black sm:text-[17px]">
                 {intro.paragraphs.map((p) => (
                   <p key={p.slice(0, 32)}>{p}</p>
                 ))}
@@ -178,7 +181,7 @@ export default async function AboutPage() {
           </div>
 
           <div className={`${wrap} mt-16 sm:mt-20`}>
-            <div className="overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-[0_30px_60px_-45px_rgba(14,26,23,0.45)]">
+            <div className="overflow-hidden rounded-3xl border border-ink/10 bg-blue-100 shadow-[0_30px_60px_-45px_rgba(14,26,23,0.45)]">
               <div className="p-7 sm:p-10">
                 <p className="eyebrow text-pond-500">The RUPA difference</p>
                 <h3 className="mt-3 font-display text-2xl font-medium text-ink sm:text-3xl">{why.title}</h3>
@@ -186,7 +189,7 @@ export default async function AboutPage() {
                   {why.points.map((p, i) => (
                     <li
                       key={p}
-                      className="group flex items-start gap-4 rounded-2xl border border-ink/10 bg-mist/60 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-pond-300 hover:bg-pond-100/60"
+                      className="group flex items-start gap-4 rounded-2xl border border-ink/10 bg-white p-5 transition duration-200 hover:-translate-y-0.5"
                     >
                       <span
                         className="flex h-12 w-12 flex-none items-center justify-center rounded-xl text-white shadow-[0_10px_20px_-10px_rgba(2,2,80,0.7)]"
@@ -220,68 +223,72 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* Mission + vision */}
+        {/* Products + Branches navigation cards */}
         <section
-          aria-label="Mission and vision"
+          aria-label="Products and branches"
           className="relative overflow-hidden bg-pond-950"
           style={{ background: "radial-gradient(90% 120% at 50% 0%, #030378 0%, #020250 60%)" }}
         >
-          {purpose.image && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={purpose.image} alt="" className="absolute inset-0 h-full w-full object-cover opacity-35" />
-          )}
           {/* soft light pools behind the cards */}
           <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-pond-500/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-pond-300/20 blur-3xl" />
           <div className={`${wrap} relative grid gap-6 py-20 sm:py-24 md:grid-cols-2`}>
-            {[purpose.mission, purpose.vision].map((m, i) => (
-              <article
-                key={m.title}
-                className="glass-panel group relative overflow-hidden p-8 transition duration-300 hover:-translate-y-1 hover:border-white/25 sm:p-10"
+            {quickLinks.map((item, i) => (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="glass-panel group relative flex flex-col justify-between overflow-hidden p-8 transition duration-300 hover:-translate-y-1.5 hover:border-white/30 hover:shadow-[0_24px_50px_-15px_rgba(0,0,0,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-pond-950 sm:p-10"
               >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-1"
-                  style={{ background: i === 0 ? "linear-gradient(90deg, #c9c8fb, #5b5af0)" : "linear-gradient(90deg, #a8a7f7, #2f2ee0)" }}
-                />
-                <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 select-none font-display text-[9rem] font-semibold leading-none text-white/[0.05]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="relative flex h-16 w-16 items-center justify-center rounded-2xl shadow-[0_16px_30px_-14px_rgba(0,0,0,0.7)]"
-                  style={{
-                    background: i === 0 ? "linear-gradient(140deg, #c9c8fb 0%, #5b5af0 100%)" : "linear-gradient(140deg, #a8a7f7 0%, #2f2ee0 100%)",
-                    color: "#020250",
-                  }}
-                >
-                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    {i === 0 ? (
-                      // mission: target hit by an arrow
-                      <>
-                        <circle cx="11" cy="13" r="7.5" />
-                        <circle cx="11" cy="13" r="3.5" />
-                        <path d="M11 13l8.500-8.500M16.500 4.500h3v3" />
-                      </>
-                    ) : (
-                      // vision: eye
-                      <>
-                        <path d="M2.500 12s3.500-6.500 9.500-6.500 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </>
-                    )}
+                <div>
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-0 h-1"
+                    style={{ background: i === 0 ? "linear-gradient(90deg, #c9c8fb, #5b5af0)" : "linear-gradient(90deg, #a8a7f7, #2f2ee0)" }}
+                  />
+                  <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-6 select-none font-display text-[9rem] font-semibold leading-none text-white/[0.05] transition-transform duration-300 group-hover:scale-105">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="relative flex h-16 w-16 items-center justify-center rounded-2xl shadow-[0_16px_30px_-14px_rgba(0,0,0,0.7)] transition-transform duration-300 group-hover:scale-105"
+                    style={{
+                      background: i === 0 ? "linear-gradient(140deg, #c9c8fb 0%, #5b5af0 100%)" : "linear-gradient(140deg, #a8a7f7 0%, #2f2ee0 100%)",
+                      color: "#020250",
+                    }}
+                  >
+                    {item.icon}
+                  </span>
+                  <p className="eyebrow relative mt-7 text-pond-300">{item.eyebrow}</p>
+                  <h2 className="relative mt-3 font-display text-3xl font-medium text-white transition-colors group-hover:text-pond-100 sm:text-4xl">
+                    {item.title}
+                  </h2>
+                  <p className="relative mt-4 text-base leading-relaxed text-white/85 sm:text-lg">{item.body}</p>
+                </div>
+
+                <div className="relative mt-8 flex items-center gap-2 text-sm font-semibold tracking-wide text-pond-300 transition-colors group-hover:text-white">
+                  <span>{item.cta}</span>
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="transition-transform duration-300 group-hover:translate-x-1.5"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M12 5l7 7-7 7" />
                   </svg>
-                </span>
-                <p className="eyebrow relative mt-7 text-pond-300">{String(i + 1).padStart(2, "0")}</p>
-                <h2 className="relative mt-3 font-display text-3xl font-medium sm:text-4xl">{m.title}</h2>
-                <p className="relative mt-4 text-base leading-relaxed text-white/85 sm:text-lg">{m.body}</p>
-              </article>
+                </div>
+              </Link>
             ))}
           </div>
         </section>
 
         {/* Journey */}
-        <section aria-labelledby="journey-title" className="bg-white py-20 sm:py-24">
+        {/* <section aria-labelledby="journey-title" className="bg-white py-20 sm:py-24">
           <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
             <h2 id="journey-title" className="text-center font-display text-4xl font-medium text-ink sm:text-5xl">
               {journey.title}
@@ -293,7 +300,7 @@ export default async function AboutPage() {
                     <span className="absolute -left-[34px] top-1.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-pond-500" aria-hidden="true" />
                     <p className="eyebrow text-pond-500">{m.year}</p>
                     <h3 className="mt-1.5 text-lg font-semibold text-ink">{m.title}</h3>
-                    <p className="mt-1.5 leading-relaxed text-ink/70">{m.body}</p>
+                    <p className="mt-1.5 leading-relaxed text-black">{m.body}</p>
                   </li>
                 ))}
               </ol>
@@ -303,7 +310,7 @@ export default async function AboutPage() {
               </p>
             )}
           </div>
-        </section>
+        </section> */}
 
         {/* Core values */}
         <section aria-labelledby="values-title" className="py-20 sm:py-28">
@@ -334,7 +341,7 @@ export default async function AboutPage() {
                       <ValueIcon name={v.icon} />
                     </span>
                     <h3 className="relative mt-7 font-display text-2xl font-medium text-ink">{v.title}</h3>
-                    <p className="relative mt-3 text-[15px] leading-relaxed text-ink/70">{v.body}</p>
+                    <p className="relative mt-3 text-[15px] leading-relaxed text-black">{v.body}</p>
                     <span
                       aria-hidden="true"
                       className="absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 transition-transform duration-300 group-hover:scale-x-100"
@@ -353,7 +360,7 @@ export default async function AboutPage() {
             <h2 id="csr-title" className="font-display text-3xl font-medium text-pond-900 sm:text-4xl">
               {csr.title}
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-ink/70">{csr.body}</p>
+            <p className="mx-auto mt-4 max-w-xl text-black">{csr.body}</p>
             <ul className="mt-8 flex flex-wrap justify-center gap-4">
               {csr.links.map((l) => (
                 <li key={l.label}>
@@ -374,52 +381,7 @@ export default async function AboutPage() {
           </div>
         </section>
 
-        {/* Certifications */}
-        <section aria-labelledby="cert-title" className="py-20 sm:py-28">
-          <div className={wrap}>
-            <div className="mx-auto max-w-3xl text-center">
-              <h2 id="cert-title" className="font-display text-4xl font-medium text-ink sm:text-5xl">
-                {certifications.title}
-              </h2>
-              <p className="mt-5 leading-relaxed text-ink/70">{certifications.body}</p>
-            </div>
-            {/* continuous right-to-left loop: the track holds two identical copies and
-                slides by exactly one copy (-50%), so the restart is seamless. Each copy
-                repeats the certificates twice so it is always wider than the screen. */}
-            <div className="group mt-12 overflow-hidden motion-reduce:overflow-x-auto">
-              <div className="flex w-max animate-[cert-marquee_48s_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none">
-                {[0, 1].map((copy) => (
-                  <ul key={copy} aria-hidden={copy === 1 ? true : undefined} className="flex">
-                    {[...certifications.items, ...certifications.items].map((c, i) => (
-                      <li
-                        key={`${c.name}-${i}`}
-                        aria-hidden={copy === 0 && i >= certifications.items.length ? true : undefined}
-                        className="w-[calc((100vw-2rem-1rem)/2+1rem)] flex-none pr-4 sm:w-[calc((min(100vw,80rem)-3rem-1.5rem)/2+1.5rem)] sm:pr-6 lg:w-[calc((min(100vw,80rem)-4rem-4.5rem)/4+1.5rem)]"
-                      >
-                      <div className="flex h-full flex-col items-center rounded-3xl border border-ink/10 bg-white p-6 text-center">
-                        <div className="h-24 w-24 overflow-hidden rounded-full sm:h-28 sm:w-28">
-                          {c.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={c.image} alt={`${c.name} certificate`} className="h-full w-full object-contain" />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center border-2 border-dashed border-pond-300 bg-pond-100 text-[10px] font-semibold uppercase tracking-[0.16em] text-pond-700" style={{ borderRadius: "9999px" }}>
-                              Logo
-                            </div>
-                          )}
-                        </div>
-                        <h3 className="mt-5 font-semibold text-ink">{c.name}</h3>
-                        <p className="mt-1 text-sm text-ink/60">{c.detail}</p>
-                      </div>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <Testimonials />
+        <PreFooterSections background="bg-blue-100" />
       </main>
       <Footer />
     </>
