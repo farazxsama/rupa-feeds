@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
+    "postinstall": "prisma generate",
     "export": "STATIC_EXPORT=1 next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
