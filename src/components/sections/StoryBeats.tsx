@@ -26,27 +26,14 @@ function Beat({ id, children, className = "", label }: { id: BeatId; children: R
 
 export function HeroSection() {
   const h = site.hero;
+  // The headline and CTAs live in <HeroIntro/> (pinned layer) so they fade
+  // with the opening image; this beat only keeps the scroll length + hint.
   return (
-    <Beat id="hero" label="Introduction" className="items-end pb-16 sm:pb-20 md:items-center md:pb-6">
-      <div data-panel className="pointer-events-auto mx-auto w-full max-w-7xl">
-        {/* <div className="max-w-2xl text-white">
-          <p className="eyebrow text-white/80 text-shadow-soft">{h.eyebrow}</p>
-          <h1 className="mt-4 font-display text-[2.6rem] font-medium leading-[1.04] tracking-[-0.01em] text-shadow-soft sm:text-6xl lg:text-7xl">
-            {h.title}
-          </h1>
-          <p className="mt-5 max-w-lg text-base leading-relaxed text-white/90 text-shadow-soft sm:text-lg">{h.body}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href={h.primaryCta.href} className="btn-primary">
-              {h.primaryCta.label}
-            </a>
-            <a href={h.secondaryCta.href} className="btn-ghost backdrop-blur-sm">
-              {h.secondaryCta.label}
-            </a>
-          </div>
-        </div> */}
-        <p className="mt-14 hidden items-center gap-3 text-xs font-medium uppercase tracking-[0.22em] text-white/70 md:flex">
-          <span className="animate-scroll-hint inline-block h-8 w-px bg-white/70" aria-hidden="true" />
+    <Beat id="hero" label="Introduction" className="items-end justify-center pb-8">
+      <div data-panel className="pointer-events-none">
+        <p className="hidden flex-col items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/75 md:flex">
           {h.scrollHint}
+          <span className="animate-scroll-hint inline-block h-10 w-px bg-gradient-to-b from-gold-300 to-transparent" aria-hidden="true" />
         </p>
       </div>
     </Beat>
@@ -56,7 +43,7 @@ export function HeroSection() {
 export function FloatingFeedSection() {
   return (
     <Beat id="floating" label="Floating feed" className="items-end md:items-center">
-      <div data-panel className="pointer-events-auto mx-auto w-full max-w-7xl">
+      <div data-panel className="pointer-events-auto mx-auto w-full max-w-site">
         <ProductInfo product={products.floating} index={1} />
       </div>
     </Beat>
@@ -66,9 +53,9 @@ export function FloatingFeedSection() {
 export function UnderwaterTransition() {
   return (
     <Beat id="dive" label="Diving below the surface" className="items-center justify-center">
-      <div data-panel className="pointer-events-auto max-w-xl text-center text-white">
+      <div data-panel className="glass-panel pointer-events-auto max-w-xl p-6 text-center text-white sm:p-8">
         <p className="eyebrow text-pond-300">Below the surface</p>
-        <p className="mt-4 font-display text-3xl font-medium leading-snug text-shadow-soft sm:text-4xl">{site.dive.body}</p>
+        <p className="mt-4 font-display text-2xl font-medium leading-snug sm:text-3xl">{site.dive.body}</p>
       </div>
     </Beat>
   );

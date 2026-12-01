@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
@@ -16,21 +17,15 @@ export const metadata: Metadata = {
 
 /** BRANCHES — dynamically loaded from PostgreSQL with config fallback. */
 
-const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 
-const ICON = {
-  pin: "M12 21s7-6.2 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
-  phone: "M5 4h4l1.500 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2L20 15v4a1 1 0 0 1-1 1C10.700 20 4 13.300 4 5a1 1 0 0 1 1-1z",
-  mail: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.500 7.500l8.500 6 8.500-6",
-};
+const ICON = { pin: MapPin, phone: Phone, mail: Mail } satisfies Record<string, LucideIcon>;
 
-function Row({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
+function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3.5">
       <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-pond-100 text-pond-700" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d={icon} />
-        </svg>
+        <Icon size={20} strokeWidth={1.6} />
       </span>
       <div className="min-w-0">
         <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/50">{label}</dt>
@@ -150,7 +145,7 @@ export default async function BranchesPage() {
         {/* Contact CTA */}
         <section aria-labelledby="branches-cta-title" className="px-4 pb-24 sm:px-6 lg:px-8">
           <div
-            className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
+            className="relative mx-auto max-w-site overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
             style={{ background: "radial-gradient(120% 140% at 50% 0%, #0504aa 0%, #030378 55%, #020250 100%)" }}
           >
             <h2 id="branches-cta-title" className="mx-auto max-w-3xl font-display text-3xl font-medium leading-tight text-white sm:text-5xl">

@@ -12,13 +12,59 @@
 export type BeatId = "hero" | "floating" | "dive" | "sinking" | "polyculture" | "brand";
 
 export const BEATS: { id: BeatId; vh: number; mobileVh: number }[] = [
-  { id: "hero", vh: 130, mobileVh: 110 },
-  { id: "floating", vh: 240, mobileVh: 180 },
-  { id: "dive", vh: 140, mobileVh: 110 },
+  { id: "hero", vh: 180, mobileVh: 150 },
+  { id: "floating", vh: 260, mobileVh: 200 },
+  { id: "dive", vh: 320, mobileVh: 250 },
   { id: "sinking", vh: 260, mobileVh: 190 },
   { id: "polyculture", vh: 240, mobileVh: 180 },
   { id: "brand", vh: 150, mobileVh: 120 },
 ];
+
+/**
+ * STORY VIDEO (StoryVideo.tsx)
+ * The top of the story is one scroll-scrubbed video; each beat plays its own
+ * slice (seconds) so the HTML cards in StoryBeats.tsx land on the matching
+ * footage:
+ *   hero      0.0–2.0   aerial approach to the boat
+ *   floating  2.0–7.0   farmer + Rupa bag, casting floating feed
+ *   dive      7.0–14.8  splash, under the surface, fish, sinking into deep water
+ * Over `handoff` (dive-local progress) the video dissolves into the 3D pond,
+ * whose camera is already underwater there, and the 3D carries sinking →
+ * polyculture → brand. Without WebGL the video stays up (holding its last
+ * frame) and fades to pond-950 over the brand beat to meet the next section.
+ * Files are re-encoded with a keyframe every 6 frames and no audio so seeking
+ * stays smooth; keep that if the video is replaced
+ * (ffmpeg: -an -g 6 -keyint_min 6 -sc_threshold 0 -movflags +faststart).
+ */
+export const STORY_VIDEO = {
+  src: "/video/hero-feed.mp4",
+  srcMobile: "/video/hero-feed-mobile.mp4",
+  poster: "/video/hero-feed-poster.jpg",
+  segments: {
+    hero: [0, 2.0],
+    floating: [2.0, 7.0],
+    dive: [7.0, 14.8],
+    sinking: [14.8, 14.8],
+    polyculture: [14.8, 14.8],
+    brand: [14.8, 14.8],
+  } as Record<BeatId, [number, number]>,
+  /** Dive-local window in which the video dissolves into the 3D scene. */
+  handoff: [0.72, 1.0] as [number, number],
+  /** No-WebGL only: brand-local progress where the fade to pond-950 starts. */
+  outroFadeStart: 0.45,
+};
+
+/**
+ * HERO INTRO (HeroIntro.tsx)
+ * A still with the headline, shown before the video. As the hero beat
+ * scrolls it zooms, softens and fades over `fade` (hero-local progress),
+ * revealing the video already moving underneath.
+ */
+export const HERO_INTRO = {
+  image: "/img/hero-intro.jpg",
+  imageMobile: "/img/hero-intro-mobile.jpg",
+  fade: [0.03, 0.5] as [number, number],
+};
 
 /** World anchors (metres-ish). Water surface is y = 0. */
 export const WORLD = {

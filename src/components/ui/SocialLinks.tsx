@@ -17,7 +17,7 @@ const ICONS: Record<string, { path: string; hover: string }> = {
 
 export function SocialLinks() {
   return (
-    <ul className="mt-6 flex flex-nowrap items-center gap-4 md:gap-0.5 lg:gap-1 xl:gap-3" aria-label="Social media">
+    <ul className="mt-7 flex flex-wrap items-center gap-2.5" aria-label="Social media">
       {about.csr.links.map((l) => {
         const icon = ICONS[l.label.split(" ")[0]];
         if (!icon) return null;
@@ -29,9 +29,9 @@ export function SocialLinks() {
               rel="noopener noreferrer"
               aria-label={l.label}
               title={l.label}
-              className={`flex h-10 w-10 md:h-6 md:w-6 lg:h-7 lg:w-7 xl:h-9 xl:w-9 items-center justify-center rounded-full text-white transition duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${icon.hover}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-white/80 transition duration-300 hover:-translate-y-0.5 hover:border-gold-300/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 ${icon.hover}`}
             >
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-[70%] w-[70%]">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-[18px] w-[18px]">
                 <path d={icon.path} />
               </svg>
             </a>

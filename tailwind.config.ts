@@ -21,6 +21,14 @@ const config: Config = {
           300: "#A8A7F7",
           100: "#E9E9FE",
         },
+        /** Accent taken from the gold crown in the Rupa logo — use sparingly. */
+        gold: {
+          200: "#F3E6C4",
+          300: "#E8CF8E",
+          400: "#D8B565",
+          500: "#C39A42",
+          600: "#9E7A2E",
+        },
         mist: "#F4F1EA",
         sand: "#E8E1D2",
       },
@@ -29,6 +37,8 @@ const config: Config = {
         sans: ["Manrope", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
       },
       letterSpacing: { brand: "0.32em" },
+      /** Content width for every section and the navbar/footer. */
+      maxWidth: { site: "1440px" },
     },
   },
   plugins: [],

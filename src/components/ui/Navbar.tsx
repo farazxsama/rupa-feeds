@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { site } from "@/config/site";
+import { ChevronDown, Menu, X } from "lucide-react";
 
 /**
  * Transparent over the 3D pond; turns solid brand blue (#0504aa) once the
@@ -42,7 +43,7 @@ export function Navbar() {
         className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-black/25 to-transparent transition-opacity duration-500 ${solid ? "opacity-0" : "opacity-0"
           }`}
       />
-      <nav className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main">
+      <nav className="relative mx-auto flex h-16 max-w-site items-center justify-between gap-4 px-4 sm:px-6 lg:px-8" aria-label="Main">
         <a
           href="/"
           className="flex flex-none items-center gap-3 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
@@ -64,18 +65,7 @@ export function Navbar() {
               >
                 {l.label}
                 {l.children && (
-                  <svg
-                    width="10"
-                    height="10"
-                    viewBox="0 0 10 10"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180"
-                    aria-hidden="true"
-                  >
-                    <path d="M2 3.5l3 3 3-3" />
-                  </svg>
+                  <ChevronDown size={14} strokeWidth={2} className="transition-transform duration-200 group-hover:rotate-180 group-focus-within:rotate-180" aria-hidden="true" />
                 )}
               </a>
               {l.children && (
@@ -114,9 +104,7 @@ export function Navbar() {
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((o) => !o)}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-              {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-            </svg>
+            {open ? <X size={22} strokeWidth={1.8} aria-hidden="true" /> : <Menu size={22} strokeWidth={1.8} aria-hidden="true" />}
           </button>
         </div>
       </nav>
@@ -135,18 +123,7 @@ export function Navbar() {
                     className="flex w-full items-center justify-between py-3 text-left text-base font-medium text-white/90"
                   >
                     {l.label}
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 10 10"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      className={`transition-transform duration-200 ${productsOpen ? "rotate-180" : ""}`}
-                      aria-hidden="true"
-                    >
-                      <path d="M2 3.5l3 3 3-3" />
-                    </svg>
+                    <ChevronDown size={16} strokeWidth={2} className={`transition-transform duration-200 ${productsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </button>
                   <ul id="mobile-products" hidden={!productsOpen} className="mb-1 ml-3 border-l border-white/20 pl-4">
                     <li>

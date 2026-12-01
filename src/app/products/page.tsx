@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight, Check } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
   description: range.body,
 };
 
-const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 const blueTile = { background: "linear-gradient(140deg, #2f2ee0 0%, #030378 100%)" };
 
 export default async function ProductsPage() {
@@ -126,7 +127,7 @@ export default async function ProductsPage() {
                       ))}
                     </dl>
                     <a href={`/products/${p.slug}`} className="btn-dark mt-7 self-start" aria-label={`View details of ${p.name}`}>
-                      View Details <span aria-hidden="true">→</span>
+                      View Details <ArrowRight size={16} aria-hidden="true" />
                     </a>
                   </div>
                 </article>
@@ -153,9 +154,7 @@ export default async function ProductsPage() {
               {about.why.points.map((pt) => (
                 <li key={pt} className="flex items-start gap-4 rounded-2xl border border-ink/10 bg-mist/60 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-pond-300 hover:bg-pond-100/60">
                   <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl text-white shadow-[0_10px_20px_-10px_rgba(2,2,80,0.7)]" style={blueTile} aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M2.5 6.5l2.3 2.3L9.500 3.500" />
-                    </svg>
+                    <Check size={18} strokeWidth={2.2} />
                   </span>
                   <span className="pt-1.5 text-[15px] font-medium leading-relaxed text-ink/85">{pt}</span>
                 </li>
@@ -188,7 +187,7 @@ export default async function ProductsPage() {
         {/* Contact CTA */}
         <section aria-labelledby="products-cta-title" className="bg-white px-4 pb-24 sm:px-6 lg:px-8">
           <div
-            className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
+            className="relative mx-auto max-w-site overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
             style={{ background: "radial-gradient(120% 140% at 50% 0%, #0504aa 0%, #030378 55%, #020250 100%)" }}
           >
             <h2 id="products-cta-title" className="mx-auto max-w-3xl font-display text-3xl font-medium leading-tight text-white sm:text-5xl">

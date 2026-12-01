@@ -5,7 +5,7 @@ export function WhyRupa() {
   const w = site.why;
   return (
     <section id="why-rupa" aria-labelledby="why-title" className="bg-mist py-24 sm:py-32">
-      <div className="mx-auto grid max-w-7xl gap-14 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:px-8">
+      <div className="mx-auto grid max-w-site gap-14 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:px-8">
         <div>
           <p className="eyebrow text-pond-500">{w.eyebrow}</p>
           <h2 id="why-title" className="mt-4 font-display text-4xl font-medium leading-tight text-ink sm:text-5xl">

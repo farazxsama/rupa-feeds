@@ -38,8 +38,8 @@ export const site = {
     eyebrow: "Rupa Feeds",
     title: "Nutrition That Moves With Your Pond",
     body: "Specialized fish feed designed for different feeding zones and aquaculture needs.",
-    primaryCta: { label: "Explore Our Feeds", href: "#story-floating" },
-    secondaryCta: { label: "Discover Rupa Feeds", href: "#why-rupa" },
+    primaryCta: { label: "Explore Our Feeds", href: "#products" },
+    secondaryCta: { label: "Talk to Our Team", href: "/contact" },
     scrollHint: "Scroll to dive in",
   },
 
@@ -56,6 +56,7 @@ export const site = {
   overview: {
     eyebrow: "Our feeds",
     title: "Choose the feed that fits your pond",
+    body: "Three feeds, each made for a different zone of the pond: the surface, the water column and the shared feeding ground.",
   },
 
   /** Placeholder "Why Rupa" points — replace with client-approved statements. */

@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useStoryScroll } from "@/hooks/useStoryScroll";
 import { useExperienceMode } from "@/hooks/useExperienceMode";
 import { story } from "@/lib/storyStore";
-import { DiveOverlay, StoryFallback } from "@/components/ui/StoryOverlays";
+import { DiveOverlay } from "@/components/ui/StoryOverlays";
+import { StoryVideo } from "@/components/ui/StoryVideo";
+import { HeroIntro } from "@/components/ui/HeroIntro";
 import {
   HeroSection,
   FloatingFeedSection,
@@ -16,32 +18,28 @@ import {
 } from "./StoryBeats";
 
 // The 3D bundle (three + r3f + drei) is code-split and only fetched on the
-// client after first paint, so the hero HTML is interactive immediately.
+// client after first paint.
 const PondScene = dynamic(() => import("@/components/3d/PondScene"), { ssr: false });
 
-/** Painted instantly, before WebGL is ready: a calm sky-over-water gradient. */
-function Poster({ hidden }: { hidden: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`absolute inset-0 transition-opacity duration-1000 ${hidden ? "opacity-0" : "opacity-100"}`}
-      style={{
-        background:
-          "linear-gradient(180deg, #8fb3cf 0%, #c9d8dc 38%, #a9bcc6 44%, #2f6f8a 47%, #0c4a6e 70%, #082f49 100%)",
-      }}
-    />
-  );
-}
-
+/**
+ * HOMEPAGE STORY
+ * hero → floating → dive play as a scroll-scrubbed video (StoryVideo); late
+ * in the dive the underwater footage dissolves into the 3D pond (camera
+ * already underwater), which carries sinking → polyculture → brand. Without
+ * WebGL (or with reduced motion) the video alone carries the whole story.
+ */
 export function StoryExperience() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { mode, quality, reducedMotion, webgl, enable3D, disable3D } = useExperienceMode();
+  const { mode, quality, reducedMotion, disable3D } = useExperienceMode();
   const [ready, setReady] = useState(false);
   const [inView, setInView] = useState(true);
+  // True while the video fully covers the canvas: the 3D loop can pause, but
+  // only once the scene has compiled so the reveal never hitches.
+  const [videoCovers, setVideoCovers] = useState(true);
 
   useStoryScroll(containerRef, reducedMotion);
 
-  // Pause the WebGL render loop entirely once the story is scrolled past.
+  // Pause scrubbing and the WebGL render loop once the story is scrolled past.
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -54,20 +52,25 @@ export function StoryExperience() {
   }, []);
 
   const onReady = useCallback(() => setReady(true), []);
+  const use3D = mode === "3d" && !!quality;
 
   return (
     <div ref={containerRef} id="story" className="relative bg-pond-950">
       {/* Visual layer: pinned for the whole story */}
       <div className="sticky top-0 h-[100vh] w-full overflow-hidden">
-        <Poster hidden={mode === "3d" && ready} />
-        {mode === "3d" && quality && (
-          <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <PondScene quality={quality} active={inView} onReady={onReady} onContextLost={disable3D} />
+        {use3D && (
+          <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
+            <PondScene
+              quality={quality}
+              active={inView && (!videoCovers || !ready)}
+              onReady={onReady}
+              onContextLost={disable3D}
+            />
           </div>
         )}
-        {mode === "fallback" && <StoryFallback onEnable3D={webgl ? enable3D : undefined} />}
-        {mode === "3d" && <DiveOverlay />}
-        {/* cinematic vignette + bottom scrim for text legibility */}
+        {use3D && <DiveOverlay />}
+        <StoryVideo handoff={use3D} onCoverChange={setVideoCovers} />
+        {/* cinematic vignette + bottom scrim for card legibility */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
@@ -76,7 +79,8 @@ export function StoryExperience() {
               "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4,16,28,0.45) 100%), linear-gradient(0deg, rgba(4,16,28,0.45) 0%, transparent 35%)",
           }}
         />
-        {mode === "3d" && !ready && (
+        <HeroIntro />
+        {use3D && !ready && !videoCovers && (
           <p className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs uppercase tracking-[0.25em] text-white/70" role="status">
             Preparing the pond…
           </p>

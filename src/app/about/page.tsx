@@ -1,5 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  ArrowRight,
+  FlaskConical,
+  Handshake,
+  HeartPulse,
+  Image as ImageIcon,
+  Layers,
+  Leaf,
+  Lightbulb,
+  MapPin,
+  ShieldCheck,
+  Target,
+  TrendingUp,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
@@ -31,60 +47,23 @@ function Picture({ src, label, className = "" }: { src: string | null; label: st
       className={`flex h-full w-full flex-col items-center justify-center gap-3 text-white/80 ${className}`}
       style={{ background: "linear-gradient(140deg, #0504aa 0%, #030378 55%, #020250 100%)" }}
     >
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
-        <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-        <circle cx="8.5" cy="10" r="1.6" />
-        <path d="M3.5 17l5-4.5 3.5 3 3-2.5 5.5 4.5" />
-      </svg>
+      <ImageIcon size={40} strokeWidth={1.3} aria-hidden="true" />
       <span className="eyebrow">{label} · placeholder</span>
     </div>
   );
 }
 
 function ValueIcon({ name }: { name: "trophy" | "handshake" | "bulb" }) {
-  const common = { width: 32, height: 32, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-  if (name === "trophy")
-    return (
-      <svg {...common} aria-hidden="true">
-        <path d="M8 4h8v5a4 4 0 0 1-8 0V4z" />
-        <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" />
-      </svg>
-    );
-  if (name === "handshake")
-    return (
-      <svg {...common} aria-hidden="true">
-        <path d="M3 8l4-2 4 2 2-1 4-1 4 2v7l-3 1" />
-        <path d="M3 8v7l3 1 5 4 7-4M11 8l-3 3a1.6 1.6 0 0 0 2.3 2.2L12 12l5 4" />
-      </svg>
-    );
-  return (
-    <svg {...common} aria-hidden="true">
-      <path d="M9 17h6M10 20h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" />
-    </svg>
-  );
+  const Icon = name === "trophy" ? Trophy : name === "handshake" ? Handshake : Lightbulb;
+  return <Icon size={32} strokeWidth={1.6} aria-hidden="true" />;
 }
 
 /** One icon per "Why farmers choose" point, in the order they appear in config/about.ts. */
 function WhyIcon({ index }: { index: number }) {
-  const paths = [
-    // quality: shield with a tick
-    <path key="a" d="M12 3l7 2.5v5.6c0 4.3-2.8 7.6-7 9.4-4.2-1.800-7-5.100-7-9.400V5.500L12 3zM9 12l2.200 2.200L15.200 10" />,
-    // balanced nutrition: lab flask
-    <path key="b" d="M9.500 3h5M10.500 3v6L5.300 18a2 2 0 0 0 1.700 3h10a2 2 0 0 0 1.700-3L13.500 9V3M7.800 15h8.400" />,
-    // feed conversion: rising chart
-    <path key="c" d="M4 4v16h16M7.500 15.500l3.500-4 3 2.500 5-6.500M15.500 7.500H19V11" />,
-    // immunity: heart with a pulse
-    <path key="d" d="M12 20s-7-4.300-7-9.600A3.900 3.900 0 0 1 12 8a3.900 3.900 0 0 1 7 2.400C19 15.700 12 20 12 20zM7.500 12.500h2.300l1.200-2 1.800 3.500 1.200-1.500h2.500" />,
-    // dealer network: people
-    <path key="e" d="M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3.500 19.500c0-3 2.500-5 5.500-5s5.500 2 5.500 5M16 10.500a2.500 2.500 0 1 0-1-4.800M16.500 14.600c2.300.4 4 2.200 4 4.900" />,
-    // sustainable: leaf
-    <path key="f" d="M5 19c0-8 5-13 14-14 0 9-4.500 14-11 14-1 0-2-.200-3-.500zM5 19c2.500-4.500 5.500-7.500 9.500-9.500" />,
-  ];
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      {paths[index % paths.length]}
-    </svg>
-  );
+  // quality, balanced nutrition, feed conversion, immunity, dealer network, sustainability
+  const icons = [ShieldCheck, FlaskConical, TrendingUp, HeartPulse, Users, Leaf];
+  const Icon = icons[index % icons.length];
+  return <Icon size={24} strokeWidth={1.6} aria-hidden="true" />;
 }
 
 /** Official brand glyphs (simple-icons, CC0) with each network's own colour. */
@@ -105,7 +84,7 @@ function SocialIcon({ name }: { name: string }) {
   );
 }
 
-const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 
 export default async function AboutPage() {
   const about = await getAboutContent();
@@ -119,11 +98,7 @@ export default async function AboutPage() {
       body: "Explore our specialized range of floating, sinking, and polyculture feeds engineered for optimal fish nutrition, better FCR, and pond productivity.",
       cta: "Explore our feeds",
       icon: (
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 2L2 7l10 5 10-5-10-5z" />
-          <path d="M2 17l10 5 10-5" />
-          <path d="M2 12l10 5 10-5" />
-        </svg>
+        <Layers size={30} strokeWidth={1.7} aria-hidden="true" />
       ),
     },
     {
@@ -133,10 +108,7 @@ export default async function AboutPage() {
       body: "Find our nearest branch and distribution network across key aquaculture regions for reliable feed supply, technical guidance, and farmer support.",
       cta: "Find a branch near you",
       icon: (
-        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
-          <circle cx="12" cy="9.5" r="2.5" />
-        </svg>
+        <MapPin size={30} strokeWidth={1.7} aria-hidden="true" />
       ),
     },
   ];
@@ -210,11 +182,7 @@ export default async function AboutPage() {
                 <p className="leading-relaxed text-white/80">{why.closing}</p>
                 <p className="flex gap-4 font-display text-xl font-medium leading-snug sm:text-2xl">
                   <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white/10 text-pond-300" aria-hidden="true">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="8.5" />
-                      <circle cx="12" cy="12" r="4.5" />
-                      <circle cx="12" cy="12" r="0.8" fill="currentColor" />
-                    </svg>
+                    <Target size={22} strokeWidth={1.7} />
                   </span>
                   <span>{why.motto}</span>
                 </p>
@@ -267,20 +235,7 @@ export default async function AboutPage() {
 
                 <div className="relative mt-8 flex items-center gap-2 text-sm font-semibold tracking-wide text-pond-300 transition-colors group-hover:text-white">
                   <span>{item.cta}</span>
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="transition-transform duration-300 group-hover:translate-x-1.5"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
+                  <ArrowRight size={18} strokeWidth={2} className="transition-transform duration-300 group-hover:translate-x-1.5" aria-hidden="true" />
                 </div>
               </Link>
             ))}

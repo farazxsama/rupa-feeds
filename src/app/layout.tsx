@@ -34,8 +34,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
-        {/* breathing room so the floating buttons never sit on the footer's last line */}
-        <div aria-hidden="true" className="h-24 bg-[#0504aa]" />
         <FloatingContact />
       </body>
     </html>

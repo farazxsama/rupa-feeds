@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight, BadgeIndianRupee, Check, Droplet, Fish, FlaskConical, Heart, Leaf, RefreshCw, ShieldCheck, TrendingUp } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
@@ -20,34 +21,20 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 
-const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 const blueTile = { background: "linear-gradient(140deg, #2f2ee0 0%, #030378 100%)" };
 
 /** Generic line icons, picked by position so every product gets the same visual rhythm. */
+const ICONS = [TrendingUp, ShieldCheck, Heart, Leaf, Droplet, FlaskConical, BadgeIndianRupee, RefreshCw];
 function Icon({ index, size = 24 }: { index: number; size?: number }) {
-  const paths = [
-    "M4 4v16h16M7.5 15.5l3.5-4 3 2.5 5-6.5M15.5 7.5H19V11", // growth chart
-    "M12 3l7 2.5v5.6c0 4.3-2.8 7.6-7 9.4-4.2-1.8-7-5.1-7-9.4V5.5L12 3zM9 12l2.2 2.2L15.2 10", // shield tick
-    "M12 20s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 7 2.4C19 15.700 12 20 12 20z", // heart
-    "M5 19c0-8 5-13 14-14 0 9-4.5 14-11 14-1 0-2-.2-3-.5zM5 19c2.500-4.500 5.500-7.500 9.500-9.500", // leaf
-    "M12 3.500s6 6.300 6 10.500a6 6 0 0 1-12 0c0-4.200 6-10.500 6-10.500z", // water drop
-    "M9.500 3h5M10.500 3v6L5.300 18a2 2 0 0 0 1.700 3h10a2 2 0 0 0 1.700-3L13.500 9V3M7.800 15h8.400", // flask
-    "M12 3v18M7 7.500h7.500a2.800 2.800 0 0 1 0 5.500H9.500a2.800 2.800 0 0 0 0 5.500H17", // returns
-    "M4 12a8 8 0 0 1 14-5.300M20 12a8 8 0 0 1-14 5.300M18 3v4h-4M6 21v-4h4", // cycle
-  ];
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={paths[index % paths.length]} />
-    </svg>
-  );
+  const I = ICONS[index % ICONS.length];
+  return <I size={size} strokeWidth={1.6} aria-hidden="true" />;
 }
 
 function Tick() {
   return (
     <span className="mt-0.5 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-pond-100 text-pond-700" aria-hidden="true">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2.5 6.5l2.3 2.3L9.500 3.500" />
-      </svg>
+      <Check size={13} strokeWidth={2.4} />
     </span>
   );
 }
@@ -243,10 +230,7 @@ export default async function ProductPage({ params }: Params) {
                 {species.list.map((name) => (
                   <li key={name} className="flex items-center gap-3 rounded-2xl border border-ink/10 bg-white px-4 py-3.5 text-[15px] font-medium text-ink/85">
                     <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-pond-100 text-pond-700" aria-hidden="true">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M3 12c3-4.500 6.500-6 10-6 3 0 5.500 2 8 6-2.500 4-5 6-8 6-3.500 0-7-1.500-10-6zM3 12l-1.500-3.500M3 12l-1.500 3.500" />
-                        <circle cx="16" cy="11" r="0.800" fill="currentColor" />
-                      </svg>
+                      <Fish size={20} strokeWidth={1.6} />
                     </span>
                     {name}
                   </li>
@@ -314,7 +298,7 @@ export default async function ProductPage({ params }: Params) {
                     <h3 className="mt-3 font-display text-2xl font-medium text-ink">{r.name}</h3>
                     <p className="mt-2 flex-1 text-[15px] leading-relaxed text-black">{r.cardDescription}</p>
                     <a href={`/products/${r.slug}`} className="btn-dark mt-6 self-start">
-                      View {r.name} <span aria-hidden="true">→</span>
+                      View {r.name} <ArrowRight size={16} aria-hidden="true" />
                     </a>
                   </div>
                 </article>
@@ -326,7 +310,7 @@ export default async function ProductPage({ params }: Params) {
         {/* 8. Contact CTA */}
         <section aria-labelledby="contact-cta-title" className="px-4 pb-24 sm:px-6 lg:px-8">
           <div
-            className="relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
+            className="relative mx-auto max-w-site overflow-hidden rounded-[2rem] px-6 py-16 text-center sm:px-12 sm:py-20"
             style={{ background: "radial-gradient(120% 140% at 50% 0%, #0504aa 0%, #030378 55%, #020250 100%)" }}
           >
             <h2 id="contact-cta-title" className="mx-auto max-w-3xl font-display text-3xl font-medium leading-tight text-white sm:text-5xl">

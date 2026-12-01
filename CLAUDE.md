@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Homepage prototype for Rupa Feeds (aquaculture feed): a scroll-driven 3D story in one continuous pond scene — surface → floating feed → dive → sinking feed → pond bottom → polyculture (fish + shrimp) → brand/CTA. Next.js 15 App Router, React 19, TypeScript (strict), Tailwind 3, three.js via React Three Fiber + drei, GSAP ScrollTrigger.
 
-Only the homepage exists. `/about`, `/products`, `/contact` are linked from the nav but not built.
+Only the homepage exists.
+
+> **Update (2026-11-29):** the top of the story (hero → floating → dive) is a scroll-scrubbed video (`components/ui/StoryVideo.tsx`) pinned over the 3D canvas; each beat plays its own slice (`STORY_VIDEO.segments` in `config/story.ts`, retimed together with `BEATS` vh). Over `STORY_VIDEO.handoff` (dive-local) the video dissolves into the 3D pond, whose camera is already underwater, and the 3D carries sinking → polyculture → brand as described below. The 3D loop pauses while the video fully covers it (once the scene is ready). Without WebGL / with reduced motion there is no 3D: the video carries the whole story and fades to `pond-950` at the end. Before the video, `components/ui/HeroIntro.tsx` shows a still + the hero headline/CTAs (`HERO_INTRO` in `config/story.ts`) that zooms, blurs and fades away over the first half of the hero beat. Lower sections share `components/ui/SectionHeading.tsx`; the brand accent is the `gold` palette (from the logo crown) in `tailwind.config.ts`, used sparingly (kickers, stars, hairlines, `btn-gold`). UI conventions: icons come from `lucide-react` (inline SVG only for brand logos in `SocialLinks`/`FloatingContact`/about socials and for illustrations such as `ZoneIcon`, `PondDiagram`, the CTA ripples); every section container uses `max-w-site` (1440px, defined in `tailwind.config.ts`) instead of `max-w-7xl`. Video files must be re-encoded with short GOPs and no audio (`-an -g 6 -keyint_min 6 -sc_threshold 0 -movflags +faststart`) or scrubbing stutters.
 
 ## Commands
 

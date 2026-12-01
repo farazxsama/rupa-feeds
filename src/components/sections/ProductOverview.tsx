@@ -6,6 +6,7 @@ import { productList } from "@/config/products";
 import { site } from "@/config/site";
 import { hasWebGL } from "@/lib/quality";
 import { ProductCard, type CardPointerState } from "@/components/ui/ProductCard";
+import { SectionHeading } from "@/components/ui/SectionHeading";
 
 const ProductShowcaseCanvas = dynamic(() => import("@/components/3d/ProductShowcaseCanvas"), { ssr: false });
 
@@ -40,21 +41,42 @@ export function ProductOverview() {
       ref={section}
       id="products"
       aria-labelledby="overview-title"
-      className="relative bg-gradient-to-b from-pond-950 via-[#030378] to-white pb-24 pt-24 sm:pt-32"
+      className="relative overflow-hidden bg-pond-950 pb-20 pt-16 sm:pb-24 sm:pt-20"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="eyebrow text-pond-300">{site.overview.eyebrow}</p>
-          <h2 id="overview-title" className="mt-4 font-display text-4xl font-medium leading-tight text-white sm:text-5xl">
-            {site.overview.title}
-          </h2>
+      {/* light falling through water + a soft brand glow */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(60% 50% at 15% 0%, rgba(47,46,224,0.35) 0%, transparent 70%), radial-gradient(45% 40% at 90% 30%, rgba(216,181,101,0.12) 0%, transparent 70%), linear-gradient(180deg, #020250 0%, #030378 55%, #04048f 100%)",
+          }}
+        />
+        <div
+          className="absolute -top-20 left-1/4 h-[140%] w-[45%] -rotate-12 opacity-[0.07]"
+          style={{ background: "linear-gradient(180deg, #fff 0%, transparent 70%)", filter: "blur(40px)" }}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-white" />
+      </div>
+
+      <div className="relative mx-auto max-w-site px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <SectionHeading
+            id="overview-title"
+            kicker={site.overview.eyebrow}
+            title={site.overview.title}
+            align="left"
+            tone="dark"
+          />
+          <p className="max-w-sm text-base leading-relaxed text-white/65 md:pb-2 md:text-right">{site.overview.body}</p>
         </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:gap-7">
           {productList.map((p, i) => (
             <ProductCard
               key={p.id}
               ref={slots[i]}
               product={p}
+              index={i + 1}
               show3D={show3D}
               pointerState={pointerStates[i]}
             />

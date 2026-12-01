@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import type { GalleryImage } from "@/config/gallery";
+import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 
 interface GalleryGridProps {
   images: GalleryImage[];
@@ -82,18 +83,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                 aria-hidden="true"
                 className="pointer-events-none absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white/90 opacity-0 backdrop-blur-md transition-all duration-300 group-hover:opacity-100"
               >
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                </svg>
+                <Maximize2 size={16} strokeWidth={2} />
               </div>
 
               {/* Caption & Category metadata (slides up smoothly on hover) */}
@@ -135,9 +125,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                 className="rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Close photo preview"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
+                <X size={20} strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
 
@@ -160,9 +148,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                 className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white/90 backdrop-blur transition hover:bg-black/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Previous photo"
               >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M15 18l-6-6 6-6" />
-                </svg>
+                <ChevronLeft size={22} strokeWidth={2.5} aria-hidden="true" />
               </button>
 
               {/* Next Button */}
@@ -175,9 +161,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-white/90 backdrop-blur transition hover:bg-black/80 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Next photo"
               >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M9 18l6-6-6-6" />
-                </svg>
+                <ChevronRight size={22} strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
 

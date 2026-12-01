@@ -36,6 +36,26 @@ body {
   .eyebrow {
     @apply text-[11px] font-semibold uppercase tracking-[0.28em];
   }
+  .btn-gold {
+    @apply btn bg-gradient-to-b from-gold-300 to-gold-500 text-pond-950 shadow-[0_10px_30px_-12px_rgba(195,154,66,0.8)] hover:from-gold-200 hover:to-gold-400 focus-visible:ring-gold-300 focus-visible:ring-offset-pond-950;
+  }
+  /* Small uppercase label with a gold hairline in front of it. */
+  .kicker {
+    @apply inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold-500;
+  }
+  .kicker::before {
+    content: "";
+    @apply block h-px w-8 bg-gradient-to-r from-transparent to-current;
+  }
+  .kicker-center::after {
+    content: "";
+    @apply block h-px w-8 bg-gradient-to-l from-transparent to-current;
+  }
+  /* Fades a horizontal marquee out at both edges. */
+  .edge-fade {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  }
   .glass-panel {
     @apply rounded-2xl border border-white/10 bg-pond-950/55 text-white shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-md;
   }
@@ -70,3 +90,10 @@ body {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
 }
+
+/* Homepage hero still: slow cinematic drift */
+@keyframes hero-drift {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
+}
+.animate-hero-drift { animation: hero-drift 22s ease-in-out infinite alternate; }

@@ -1,4 +1,5 @@
 import { contact } from "@/config/contact";
+import { Phone } from "lucide-react";
 
 /**
  * Floating Call (bottom-left) and WhatsApp (bottom-right) buttons, rendered
@@ -13,9 +14,7 @@ export function FloatingContact() {
   return (
     <>
       <a href={`tel:${contact.floating.tel}`} aria-label="Call Rupa Feeds" title="Call us" className={`${base} left-5 bg-[#0504aa] hover:bg-[#04048f] sm:left-6`}>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z" />
-        </svg>
+        <Phone size={24} strokeWidth={2} fill="currentColor" aria-hidden="true" />
       </a>
       <a
         href={contact.floating.whatsapp}

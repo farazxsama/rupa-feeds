@@ -1,4 +1,5 @@
 import type { Product } from "@/config/products";
+import { ArrowRight } from "lucide-react";
 
 /**
  * Story panel for one product. Pure HTML so the message is readable by
@@ -49,7 +50,7 @@ export function ProductInfo({ product, index, align = "left" }: { product: Produ
         className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-white underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 rounded"
       >
         Explore {product.name}
-        <span aria-hidden="true">→</span>
+        <ArrowRight size={16} aria-hidden="true" />
       </a>
     </article>
   );

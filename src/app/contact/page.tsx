@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { Clock, Mail, MapPin, Network, Phone, type LucideIcon } from "lucide-react";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/sections/Footer";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
@@ -13,29 +14,19 @@ export const metadata: Metadata = {
 
 /** CONTACT — static page; all details live in config/contact.ts, the form in ContactForm.tsx. */
 
-const wrap = "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8";
+const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 const blueTile = { background: "linear-gradient(140deg, #2f2ee0 0%, #030378 100%)" };
 
-function LineIcon({ d }: { d: string }) {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
+function LineIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return <Icon size={24} strokeWidth={1.6} aria-hidden="true" />;
 }
-const ICON = {
-  pin: "M12 21s7-6.2 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z",
-  mail: "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM3.500 7.500l8.500 6 8.500-6",
-  phone: "M5 4h4l1.500 4.500-2 1.500a11 11 0 0 0 5.500 5.500l1.500-2L20 15v4a1 1 0 0 1-1 1C10.700 20 4 13.300 4 5a1 1 0 0 1 1-1z",
-  network: "M12 7a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM5 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM19 21a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM12 7v5M12 12l-5.500 4.500M12 12l5.500 4.500",
-  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2",
-};
+const ICON = { pin: MapPin, mail: Mail, phone: Phone, network: Network, clock: Clock } satisfies Record<string, LucideIcon>;
 
-function InfoCard({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
+function InfoCard({ icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
   return (
     <div className="flex h-full gap-4 rounded-3xl border border-ink/10 bg-white p-6 shadow-[0_30px_60px_-45px_rgba(14,26,23,0.45)] transition duration-200 hover:-translate-y-1 hover:border-pond-300">
       <span className="flex h-12 w-12 flex-none items-center justify-center rounded-xl text-white shadow-[0_10px_20px_-10px_rgba(2,2,80,0.7)]" style={blueTile}>
-        <LineIcon d={icon} />
+        <LineIcon icon={icon} />
       </span>
       <div className="min-w-0">
         <h3 className="font-display text-lg font-medium text-ink">{title}</h3>
@@ -137,7 +128,7 @@ export default function ContactPage() {
                 style={{ background: "radial-gradient(120% 140% at 0% 0%, #0504aa 0%, #030378 55%, #020250 100%)" }}
               >
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl" style={{ background: "linear-gradient(140deg, #c9c8fb 0%, #5b5af0 100%)", color: "#020250" }}>
-                  <LineIcon d={ICON.network} />
+                  <LineIcon icon={ICON.network} />
                 </span>
                 <h2 id="dealers-title" className="mt-5 font-display text-2xl font-medium">
                   {dealers.title}
@@ -147,7 +138,7 @@ export default function ContactPage() {
 
               <section aria-labelledby="hours-title" className="rounded-3xl border border-ink/10 bg-white p-7 shadow-[0_30px_60px_-45px_rgba(14,26,23,0.45)] sm:p-8">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl text-white" style={blueTile}>
-                  <LineIcon d={ICON.clock} />
+                  <LineIcon icon={ICON.clock} />
                 </span>
                 <h2 id="hours-title" className="mt-5 font-display text-2xl font-medium text-ink">
                   {hours.title}
