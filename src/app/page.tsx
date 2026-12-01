@@ -11,6 +11,7 @@ import { PreFooterSections } from "@/components/sections/PreFooterSections";
  * The 3D storytelling (Hero → Floating → Dive → Sinking → Polyculture → Brand)
  * lives entirely inside <StoryExperience/>. Everything after it is a normal,
  * lightweight page section — the pattern every other page will follow.
+ * adding comment to push code
  */
 export default function HomePage() {
   return (
