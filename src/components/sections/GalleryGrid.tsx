@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { GalleryImage } from "@/config/gallery";
+import type { GalleryItem, Item } from "@/content/types";
 import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 
 interface GalleryGridProps {
-  images: GalleryImage[];
+  images: Item<GalleryItem>[];
 }
 
 export function GalleryGrid({ images }: GalleryGridProps) {
@@ -44,7 +44,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
         {images.map((item, index) => {
           // Row 1 & Row 3 have taller matching height; Row 2 has slightly more square/compact height
           const heightCls =
-            item.row === 2
+            item.height === "compact"
               ? "h-[240px] sm:h-[300px] md:h-[320px] lg:h-[360px]"
               : "h-[260px] sm:h-[340px] md:h-[390px] lg:h-[440px]";
 
@@ -61,7 +61,7 @@ export function GalleryGrid({ images }: GalleryGridProps) {
                   setSelectedIndex(index);
                 }
               }}
-              className={`group relative cursor-pointer overflow-hidden rounded-2xl bg-pond-950/10 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl sm:rounded-3xl ${item.colSpanDesktop} ${heightCls}`}
+              className={`group relative cursor-pointer overflow-hidden rounded-2xl bg-pond-950/10 shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-2xl sm:rounded-3xl ${item.width === "wide" ? "md:col-span-2" : "md:col-span-1"} ${heightCls}`}
             >
               {/* Image */}
               {/* eslint-disable-next-line @next/next/no-img-element */}

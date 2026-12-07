@@ -1,6 +1,4 @@
-import { site } from "@/config/site";
-import { productList } from "@/config/products";
-import { BrandLogo } from "@/components/ui/BrandLogo";
+import type { Link, Settings } from "@/content/types";
 import { SocialLinks } from "@/components/ui/SocialLinks";
 import { ArrowRight, ArrowUp, Mail, Phone } from "lucide-react";
 
@@ -24,7 +22,7 @@ function ColumnTitle({ children }: { children: string }) {
   return <h2 className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-300">{children}</h2>;
 }
 
-export function Footer() {
+export function Footer({ settings: site, productLinks }: { settings: Settings; productLinks: Link[] }) {
   return (
     <footer className="relative overflow-hidden bg-pond-950 text-white">
       {/* glow + gold hairline */}
@@ -42,11 +40,11 @@ export function Footer() {
         <div>
           <a href="/" className="inline-flex items-center gap-3" aria-label={`${site.brand} home`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={site.logoImage} alt="" className="h-12 w-auto" />
-            <BrandLogo />
+            {site.logoImage && <img src={site.logoImage} alt="" className="h-12 w-auto" />}
+            <span className="font-display text-[22px] font-semibold tracking-[0.08em] text-white">{site.wordmark}</span>
           </a>
-          <p className="mt-6 max-w-xs text-[15px] leading-relaxed text-white/65">{site.hero.body}</p>
-          <SocialLinks />
+          {site.footer.tagline && <p className="mt-6 max-w-xs text-[15px] leading-relaxed text-white/65">{site.footer.tagline}</p>}
+          <SocialLinks socials={site.socials} />
         </div>
 
         <nav aria-label="Footer — company">
@@ -72,11 +70,11 @@ export function Footer() {
         <nav aria-label="Footer — products">
           <ColumnTitle>Products</ColumnTitle>
           <ul className="mt-6 space-y-3">
-            {productList.map((p) => (
-              <li key={p.id}>
+            {productLinks.map((p) => (
+              <li key={p.href}>
                 <a href={p.href} className={linkCls}>
                   <span className="h-px w-0 bg-gold-300 transition-all duration-300 group-hover:w-3" aria-hidden="true" />
-                  {p.name}
+                  {p.label}
                 </a>
               </li>
             ))}
@@ -86,7 +84,7 @@ export function Footer() {
         <div>
           <ColumnTitle>Get in touch</ColumnTitle>
           <ul className="mt-6 space-y-3">
-            {site.footer.contact.map((c) => {
+            {site.footer.contacts.map((c) => {
               const href = contactHref(c.label, c.value);
               const inner = (
                 <>
@@ -100,7 +98,7 @@ export function Footer() {
                 </>
               );
               return (
-                <li key={c.label}>
+                <li key={`${c.label}-${c.value}`}>
                   {href ? (
                     <a href={href} className={`${linkCls} gap-3`}>
                       {inner}
@@ -124,7 +122,7 @@ export function Footer() {
         className="pointer-events-none relative -mb-[0.16em] select-none whitespace-nowrap text-center font-display text-[15vw] font-bold leading-none tracking-[-0.04em] text-transparent lg:text-[9.5rem]"
         style={{ WebkitTextStroke: "1px rgba(255,255,255,0.1)", backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.09), transparent 90%)", WebkitBackgroundClip: "text", backgroundClip: "text" }}
       >
-        RUPA FEEDS
+        {site.wordmark}
       </p>
 
       <div className="relative border-t border-white/10 bg-pond-950/60 backdrop-blur">

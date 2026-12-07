@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { BEATS, type BeatId } from "@/config/story";
-import { products } from "@/config/products";
-import { site } from "@/config/site";
+import type { HomeContent, Product } from "@/content/types";
 import { ProductInfo } from "@/components/ui/ProductInfo";
 
 /**
@@ -24,15 +23,14 @@ function Beat({ id, children, className = "", label }: { id: BeatId; children: R
   );
 }
 
-export function HeroSection() {
-  const h = site.hero;
+export function HeroSection({ scrollHint }: { scrollHint: string }) {
   // The headline and CTAs live in <HeroIntro/> (pinned layer) so they fade
   // with the opening image; this beat only keeps the scroll length + hint.
   return (
     <Beat id="hero" label="Introduction" className="items-end justify-center pb-8">
       <div data-panel className="pointer-events-none">
         <p className="hidden flex-col items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-white/75 md:flex">
-          {h.scrollHint}
+          {scrollHint}
           <span className="animate-scroll-hint inline-block h-10 w-px bg-gradient-to-b from-gold-300 to-transparent" aria-hidden="true" />
         </p>
       </div>
@@ -40,22 +38,25 @@ export function HeroSection() {
   );
 }
 
-export function FloatingFeedSection() {
+/** Features the floating product; without one the beat keeps its scroll length only. */
+export function FloatingFeedSection({ product }: { product: Product | null }) {
   return (
     <Beat id="floating" label="Floating feed" className="items-end md:items-center">
-      <div data-panel className="pointer-events-auto mx-auto w-full max-w-site">
-        <ProductInfo product={products.floating} index={1} />
-      </div>
+      {product && (
+        <div data-panel className="pointer-events-auto mx-auto w-full max-w-site">
+          <ProductInfo product={product} index={1} />
+        </div>
+      )}
     </Beat>
   );
 }
 
-export function UnderwaterTransition() {
+export function UnderwaterTransition({ dive }: { dive: HomeContent["dive"] }) {
   return (
     <Beat id="dive" label="Diving below the surface" className="items-center justify-center">
       <div data-panel className="glass-panel pointer-events-auto max-w-xl p-6 text-center text-white sm:p-8">
-        <p className="eyebrow text-pond-300">Below the surface</p>
-        <p className="mt-4 font-display text-2xl font-medium leading-snug sm:text-3xl">{site.dive.body}</p>
+        {dive.eyebrow && <p className="eyebrow text-pond-300">{dive.eyebrow}</p>}
+        <p className="mt-4 font-display text-2xl font-medium leading-snug sm:text-3xl">{dive.body}</p>
       </div>
     </Beat>
   );
@@ -80,13 +81,13 @@ export function PolycultureFeedSection() {
   );
 }
 
-export function BrandReturnSection() {
+export function BrandReturnSection({ brand }: { brand: HomeContent["brandReturn"] }) {
   return (
     <Beat id="brand" label="Rupa Feeds" className="items-center justify-center">
       <div data-panel className="pointer-events-auto max-w-3xl text-center text-white">
-        <p className="font-display text-sm font-semibold tracking-brand text-white/85">RUPA FEEDS</p>
-        <h2 className="mt-5 font-display text-4xl font-medium leading-tight text-shadow-soft sm:text-6xl">{site.brandReturn.title}</h2>
-        <p className="mx-auto mt-5 max-w-md text-base text-white/85 text-shadow-soft sm:text-lg">{site.brandReturn.body}</p>
+        {brand.kicker && <p className="font-display text-sm font-semibold tracking-brand text-white/85">{brand.kicker}</p>}
+        <h2 className="mt-5 font-display text-4xl font-medium leading-tight text-shadow-soft sm:text-6xl">{brand.title}</h2>
+        {brand.body && <p className="mx-auto mt-5 max-w-md text-base text-white/85 text-shadow-soft sm:text-lg">{brand.body}</p>}
       </div>
     </Beat>
   );

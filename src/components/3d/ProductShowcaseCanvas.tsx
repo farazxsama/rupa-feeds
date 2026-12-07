@@ -4,7 +4,7 @@ import { useMemo, useRef, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { PerspectiveCamera, View } from "@react-three/drei";
 import * as THREE from "three";
-import type { Product } from "@/config/products";
+import type { Product } from "@/content/types";
 import type { CardPointerState } from "@/components/ui/ProductCard";
 import { placeholderPackagingCanvas } from "@/lib/placeholderPackaging";
 import { ProductBag } from "./ProductBag";
@@ -35,7 +35,7 @@ function BagStage({
 }) {
   const group = useRef<THREE.Group>(null);
   const shadow = useShadowTexture();
-  const texture = product.packagingTexture ?? placeholderPackagingCanvas(product);
+  const texture = product.packagingImage || placeholderPackagingCanvas(product);
 
   // Current interpolated rotation angles (0 = straight, facing forward)
   const currentRotY = useRef(0);
@@ -109,7 +109,7 @@ export default function ProductShowcaseCanvas({
       }}
     >
       {products.map((p, i) => (
-        <View key={p.id} track={slots[i] as RefObject<HTMLElement>}>
+        <View key={p.slug} track={slots[i] as RefObject<HTMLElement>}>
           <BagStage product={p} index={i} pointerState={pointerStates?.[i]} />
         </View>
       ))}

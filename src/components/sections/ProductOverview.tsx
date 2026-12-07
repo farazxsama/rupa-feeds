@@ -2,8 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { createRef, useEffect, useMemo, useRef, useState } from "react";
-import { productList } from "@/config/products";
-import { site } from "@/config/site";
+import type { HomeContent, Product } from "@/content/types";
 import { hasWebGL } from "@/lib/quality";
 import { ProductCard, type CardPointerState } from "@/components/ui/ProductCard";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -14,12 +13,12 @@ const ProductShowcaseCanvas = dynamic(() => import("@/components/3d/ProductShowc
  * Normal page section after the story. The 3D bag renders are lazy: the
  * canvas mounts only while this section is near the viewport.
  */
-export function ProductOverview() {
+export function ProductOverview({ overview, products }: { overview: HomeContent["overview"]; products: Product[] }) {
   const section = useRef<HTMLElement>(null);
-  const slots = useMemo(() => productList.map(() => createRef<HTMLDivElement>()), []);
+  const slots = useMemo(() => products.map(() => createRef<HTMLDivElement>()), [products]);
   const pointerStates = useMemo<CardPointerState[]>(
-    () => productList.map(() => ({ x: 0, y: 0, active: false })),
-    []
+    () => products.map(() => ({ x: 0, y: 0, active: false })),
+    [products]
   );
   const [near, setNear] = useState(false);
   const [can3D, setCan3D] = useState(false);
@@ -34,7 +33,7 @@ export function ProductOverview() {
     return () => io.disconnect();
   }, []);
 
-  const show3D = can3D && near;
+  const show3D = can3D && near && products.length > 0;
 
   return (
     <section
@@ -63,17 +62,17 @@ export function ProductOverview() {
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <SectionHeading
             id="overview-title"
-            kicker={site.overview.eyebrow}
-            title={site.overview.title}
+            kicker={overview.eyebrow}
+            title={overview.title}
             align="left"
             tone="dark"
           />
-          <p className="max-w-sm text-base leading-relaxed text-white/65 md:pb-2 md:text-right">{site.overview.body}</p>
+          <p className="max-w-sm text-base leading-relaxed text-white/65 md:pb-2 md:text-right">{overview.body}</p>
         </div>
         <div className="mt-10 grid gap-5 sm:grid-cols-2 md:grid-cols-3 lg:gap-7">
-          {productList.map((p, i) => (
+          {products.map((p, i) => (
             <ProductCard
-              key={p.id}
+              key={p.slug}
               ref={slots[i]}
               product={p}
               index={i + 1}
@@ -85,7 +84,7 @@ export function ProductOverview() {
       </div>
       {show3D && (
         <ProductShowcaseCanvas
-          products={productList}
+          products={products}
           slots={slots}
           pointerStates={pointerStates}
         />

@@ -1,19 +1,19 @@
-import { about } from "@/config/about";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import type { Certification, Item, SectionsContent } from "@/content/types";
 
 /**
- * Certifications — auto-scrolling strip of certificate cards (About page).
- * Content and logo paths come from config/about.ts (certifications); the
+ * Certifications — auto-scrolling strip of certificate cards. Headings:
+ * admin → Shared sections; badges: admin → Certifications. The
  * `cert-marquee` keyframes live in app/globals.css.
  */
 const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 
-export function Certifications() {
-  const { certifications } = about;
+export function Certifications({ heading, items }: { heading: SectionsContent["certifications"]; items: Item<Certification>[] }) {
+  if (items.length === 0) return null;
   return (
     <section aria-labelledby="cert-title" className="relative bg-white py-12 sm:py-16">
       <div className={wrap}>
-        <SectionHeading id="cert-title" kicker="Quality assured" title={certifications.title} body={certifications.body} />
+        <SectionHeading id="cert-title" kicker={heading.kicker} title={heading.title} body={heading.body || undefined} />
         {/* continuous right-to-left loop: the track holds two identical copies and
             slides by exactly one copy (-50%), so the restart is seamless. Each copy
             repeats the certificates twice so it is always wider than the screen. */}
@@ -21,10 +21,10 @@ export function Certifications() {
           <div className="flex w-max animate-[cert-marquee_48s_linear_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none">
             {[0, 1].map((copy) => (
               <ul key={copy} aria-hidden={copy === 1 ? true : undefined} className="flex">
-                {[...certifications.items, ...certifications.items].map((c, i) => (
+                {[...items, ...items].map((c, i) => (
                   <li
-                    key={`${c.name}-${i}`}
-                    aria-hidden={copy === 0 && i >= certifications.items.length ? true : undefined}
+                    key={`${c.id}-${i}`}
+                    aria-hidden={copy === 0 && i >= items.length ? true : undefined}
                     className="w-[calc((100vw-2rem-1rem)/2+1rem)] flex-none pr-4 sm:w-[calc((min(100vw,80rem)-3rem-1.5rem)/2+1.5rem)] sm:pr-6 lg:w-[calc((min(100vw,80rem)-4rem-4.5rem)/4+1.5rem)]"
                   >
                     <div className="flex h-full flex-col items-center rounded-[1.75rem] border border-pond-100 bg-gradient-to-b from-white to-pond-100/40 p-7 text-center shadow-[0_24px_50px_-36px_rgba(2,2,80,0.5)] transition duration-300 hover:-translate-y-1 hover:border-gold-300">
@@ -41,7 +41,7 @@ export function Certifications() {
                       </div>
                       </div>
                       <h3 className="mt-6 font-display text-lg font-semibold text-pond-950">{c.name}</h3>
-                      <p className="mt-1 text-sm leading-snug text-ink/60">{c.detail}</p>
+                      {c.detail && <p className="mt-1 text-sm leading-snug text-ink/60">{c.detail}</p>}
                     </div>
                   </li>
                 ))}

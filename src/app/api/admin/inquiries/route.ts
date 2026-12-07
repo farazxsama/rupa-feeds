@@ -1,21 +1,20 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { ok, handleError, requireAdmin } from "@/lib/api";
+import { listInquiries } from "@/lib/admin/inquiries";
+import { isDbConfigured, DbNotConfiguredError } from "@/lib/db";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const inquiries = await prisma.contactInquiry.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-
-    return NextResponse.json({ inquiries });
-  } catch (error) {
-    console.error("Inquiries error:", error);
-    return NextResponse.json({ error: "Failed to fetch inquiries" }, { status: 500 });
+    await requireAdmin();
+    if (!isDbConfigured()) throw new DbNotConfiguredError();
+    const sp = new URL(req.url).searchParams;
+    const page = Math.max(1, Math.floor(Number(sp.get("page")) || 1));
+    const pageSize = Math.min(100, Math.max(5, Math.floor(Number(sp.get("pageSize")) || 20)));
+    const filter = sp.get("filter") === "unread" ? "unread" : "all";
+    const q = (sp.get("q") ?? "").trim().slice(0, 100);
+    return ok(await listInquiries({ page, pageSize, filter, q }));
+  } catch (e) {
+    return handleError(e, "inquiries GET");
   }
 }

@@ -1,21 +1,36 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { ok, handleError, requireAdmin, ApiError } from "@/lib/api";
+import { listMedia, saveUpload } from "@/lib/admin/media";
+import { isDbConfigured, DbNotConfiguredError } from "@/lib/db";
 
-export async function GET() {
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    await requireAdmin();
+    if (!isDbConfigured()) throw new DbNotConfiguredError();
+    const kind = new URL(req.url).searchParams.get("kind");
+    return ok(await listMedia(kind === "image" || kind === "video" ? kind : "all"));
+  } catch (e) {
+    return handleError(e, "media GET");
+  }
+}
+
+/** multipart/form-data: file (required), alt (optional) */
+export async function POST(req: Request) {
+  try {
+    await requireAdmin();
+    if (!isDbConfigured()) throw new DbNotConfiguredError();
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      throw new ApiError(400, "BAD_FORM", "The upload could not be read. Choose the file again.");
     }
-
-    const items = await prisma.mediaItem.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-
-    return NextResponse.json({ items });
-  } catch (error) {
-    console.error("Fetch media error:", error);
-    return NextResponse.json({ error: "Failed to fetch media" }, { status: 500 });
+    const file = form.get("file");
+    if (!(file instanceof File)) throw new ApiError(400, "NO_FILE", "Choose a file to upload.");
+    const alt = typeof form.get("alt") === "string" ? String(form.get("alt")).trim() : "";
+    return ok(await saveUpload(file, alt), 201);
+  } catch (e) {
+    return handleError(e, "media POST");
   }
 }

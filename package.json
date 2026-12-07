@@ -1,35 +1,28 @@
 {
   "name": "rupa-feeds-web",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Rupa Feeds website + admin CMS (Next.js, MySQL)",
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
-    "postinstall": "prisma generate",
-    "export": "STATIC_EXPORT=1 next build",
+    "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "preview:build": "node preview/build.mjs",
-    "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@prisma/client": "^6.4.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.1",
     "bcryptjs": "^3.0.3",
     "gsap": "^3.15.0",
     "jose": "^6.2.13",
     "lucide-react": "^1.62.0",
+    "mysql2": "^3.26.1",
     "next": "^15.5.27",
-    "prisma": "^6.4.1",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
+    "server-only": "^0.0.1",
     "three": "^0.186.1"
   },
   "devDependencies": {
@@ -39,10 +32,8 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.186.0",
     "autoprefixer": "^10.6.1",
-    "esbuild": "^0.28.2",
     "postcss": "^8.5.28",
     "tailwindcss": "^3.4.19",
-    "tsx": "^4.23.15",
     "typescript": "^5.9.3"
   },
   "private": true

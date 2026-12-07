@@ -61,8 +61,7 @@ export const STORY_VIDEO = {
  * revealing the video already moving underneath.
  */
 export const HERO_INTRO = {
-  image: "/img/hero-intro.jpg",
-  imageMobile: "/img/hero-intro-mobile.jpg",
+  /** hero-local window over which the opening still (image set in the admin: Home → Hero) zooms, blurs and fades away */
   fade: [0.03, 0.5] as [number, number],
 };
 

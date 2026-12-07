@@ -8,6 +8,7 @@ import { story } from "@/lib/storyStore";
 import { DiveOverlay } from "@/components/ui/StoryOverlays";
 import { StoryVideo } from "@/components/ui/StoryVideo";
 import { HeroIntro } from "@/components/ui/HeroIntro";
+import type { HomeContent, Product } from "@/content/types";
 import {
   HeroSection,
   FloatingFeedSection,
@@ -28,7 +29,7 @@ const PondScene = dynamic(() => import("@/components/3d/PondScene"), { ssr: fals
  * already underwater), which carries sinking → polyculture → brand. Without
  * WebGL (or with reduced motion) the video alone carries the whole story.
  */
-export function StoryExperience() {
+export function StoryExperience({ home, storyProduct }: { home: HomeContent; storyProduct: Product | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { mode, quality, reducedMotion, disable3D } = useExperienceMode();
   const [ready, setReady] = useState(false);
@@ -79,7 +80,7 @@ export function StoryExperience() {
               "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4,16,28,0.45) 100%), linear-gradient(0deg, rgba(4,16,28,0.45) 0%, transparent 35%)",
           }}
         />
-        <HeroIntro />
+        <HeroIntro hero={home.hero} />
         {use3D && !ready && !videoCovers && (
           <p className="absolute bottom-6 left-1/2 -translate-x-1/2 text-xs uppercase tracking-[0.25em] text-white/70" role="status">
             Preparing the pond…
@@ -89,12 +90,12 @@ export function StoryExperience() {
 
       {/* Story content layer (scrolls over the pinned visual) */}
       <div className="pointer-events-none relative -mt-[100vh]">
-        <HeroSection />
-        <FloatingFeedSection />
-        <UnderwaterTransition />
+        <HeroSection scrollHint={home.hero.scrollHint} />
+        <FloatingFeedSection product={storyProduct} />
+        <UnderwaterTransition dive={home.dive} />
         <SinkingFeedSection />
         <PolycultureFeedSection />
-        <BrandReturnSection />
+        <BrandReturnSection brand={home.brandReturn} />
       </div>
     </div>
   );

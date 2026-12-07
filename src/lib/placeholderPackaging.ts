@@ -1,15 +1,15 @@
-import type { Product } from "@/config/products";
+import type { Product } from "@/content/types";
 
 /**
  * Generates a CLEARLY-MARKED placeholder for a product bag front.
- * This is not a packaging design — it exists only until the client's real
- * bag artwork is dropped into /public/packaging and referenced from
- * config/products.ts (`packagingTexture`).
+ * This is not a packaging design — it exists only until real bag artwork is
+ * set for the product in the admin (Products → Images → 3D bag artwork).
  */
 const cache = new Map<string, HTMLCanvasElement>();
 
-export function placeholderPackagingCanvas(product: Product): HTMLCanvasElement {
-  const hit = cache.get(product.id);
+export function placeholderPackagingCanvas(product: Pick<Product, "slug" | "name" | "accent">): HTMLCanvasElement {
+  const key = `${product.slug}|${product.name}|${product.accent}`;
+  const hit = cache.get(key);
   if (hit) return hit;
   const W = 512, H = 704;
   const c = document.createElement("canvas");
@@ -27,7 +27,7 @@ export function placeholderPackagingCanvas(product: Product): HTMLCanvasElement 
   g.globalAlpha = 1;
 
   // product colour band
-  g.fillStyle = product.accent;
+  g.fillStyle = product.accent || "#0504AA";
   g.fillRect(0, 0, W, 150);
   g.fillRect(0, H - 70, W, 70);
 
@@ -59,6 +59,6 @@ export function placeholderPackagingCanvas(product: Product): HTMLCanvasElement 
   g.font = "600 16px Manrope, system-ui, sans-serif";
   g.fillText("PLACEHOLDER · REPLACE WITH CLIENT ARTWORK", W / 2, H - 28);
 
-  cache.set(product.id, c);
+  cache.set(key, c);
   return c;
 }

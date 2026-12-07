@@ -1,14 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { site } from "@/config/site";
+import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, X } from "lucide-react";
+import type { Link, Settings } from "@/content/types";
+
+type NavItem = Link & { children?: Link[] };
 
 /**
- * Transparent over the 3D pond; turns solid brand blue (#0504aa) once the
- * user scrolls. The Contact Us button inverts with it.
+ * Solid brand-blue header. Menu items come from the admin (Site settings →
+ * Main menu); the item linking to /products gets a dropdown of every product.
  */
-export function Navbar() {
+export function Navbar({
+  settings,
+  productLinks,
+}: {
+  settings: Pick<Settings, "brand" | "wordmark" | "logoImage" | "nav" | "navCta">;
+  productLinks: Link[];
+}) {
+  const site = settings;
+  const pathname = usePathname();
+  const nav: NavItem[] = site.nav.map((l) => (l.href === "/products" && productLinks.length ? { ...l, children: productLinks } : l));
+  const isCurrent = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
@@ -50,16 +63,16 @@ export function Navbar() {
           aria-label={site.brand}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={site.logoImage} alt="" className="h-12 w-auto" />
-          <span className="font-display text-2xl font-semibold uppercase tracking-normal text-white">RUPA FEEDS</span>
+          {site.logoImage && <img src={site.logoImage} alt="" className="h-12 w-auto" />}
+          <span className="font-display text-2xl font-semibold uppercase tracking-normal text-white">{site.wordmark}</span>
         </a>
 
         <ul className="ml-auto mr-4 hidden items-center gap-8 whitespace-nowrap md:flex md:gap-5 lg:gap-8">
-          {site.nav.map((l) => (
-            <li key={l.label} className={l.children ? "group relative" : undefined}>
+          {nav.map((l) => (
+            <li key={`${l.label}-${l.href}`} className={l.children ? "group relative" : undefined}>
               <a
                 href={l.href}
-                aria-current={l.href === "/" ? "page" : undefined}
+                aria-current={isCurrent(l.href) ? "page" : undefined}
                 aria-haspopup={l.children ? "menu" : undefined}
                 className="inline-flex items-center gap-1 py-2 text-md font-medium text-white/85 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none focus-visible:underline aria-[current=page]:text-white"
               >
@@ -73,9 +86,10 @@ export function Navbar() {
                 <div className="invisible absolute left-1/2 top-full w-56 -translate-x-1/2 pt-3 opacity-0 transition-[opacity,visibility] duration-200 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                   <ul className="overflow-hidden rounded-xl border border-white/15 bg-[#0504aa] p-1.5 shadow-[0_20px_40px_-16px_rgba(2,2,60,0.55)]">
                     {l.children.map((c) => (
-                      <li key={c.label}>
+                      <li key={c.href}>
                         <a
                           href={c.href}
+                          aria-current={pathname === c.href ? "page" : undefined}
                           className="block rounded-lg px-3.5 py-2.5 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white focus-visible:bg-white/10 focus-visible:text-white focus-visible:outline-none"
                         >
                           {c.label}
@@ -111,8 +125,8 @@ export function Navbar() {
 
       <div id="mobile-menu" hidden={!open} className="relative border-t border-white/10 px-4 pb-6 pt-2 md:hidden">
         <ul className="flex flex-col">
-          {site.nav.map((l) => (
-            <li key={l.label}>
+          {nav.map((l) => (
+            <li key={`${l.label}-${l.href}`}>
               {l.children ? (
                 <>
                   <button
@@ -132,7 +146,7 @@ export function Navbar() {
                       </a>
                     </li>
                     {l.children.map((c) => (
-                      <li key={c.label}>
+                      <li key={c.href}>
                         <a href={c.href} onClick={() => setOpen(false)} className="block py-2.5 text-sm text-white/80">
                           {c.label}
                         </a>

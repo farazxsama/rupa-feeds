@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { FloatingContact } from "@/components/ui/FloatingContact";
+import { getDoc } from "@/lib/content";
 
-export const metadata: Metadata = {
-  title: "Rupa Feeds — Nutrition That Moves With Your Pond",
-  description:
-    "Floating, sinking and polyculture fish feed from Rupa Feeds — specialized feed for different feeding zones and aquaculture needs.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo, brand } = await getDoc("settings");
+  return { title: seo.title, description: seo.description || undefined, applicationName: brand };
+}
 
 export const viewport: Viewport = {
   themeColor: "#0504aa",
@@ -34,7 +33,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
-        <FloatingContact />
       </body>
     </html>
   );

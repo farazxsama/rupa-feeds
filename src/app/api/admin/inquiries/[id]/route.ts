@@ -1,48 +1,28 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { ok, handleError, readJson, requireAdmin, parseId, ApiError } from "@/lib/api";
+import { deleteInquiry, setInquiryRead } from "@/lib/admin/inquiries";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+type Ctx = { params: Promise<{ id: string }> };
+
+/** Body: { isRead: boolean } */
+export async function PATCH(req: Request, ctx: Ctx) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-    const { isRead } = await req.json();
-
-    const inquiry = await prisma.contactInquiry.update({
-      where: { id },
-      data: { isRead: Boolean(isRead) },
-    });
-
-    return NextResponse.json({ success: true, inquiry });
-  } catch (error) {
-    console.error("Update inquiry error:", error);
-    return NextResponse.json({ error: "Failed to update inquiry" }, { status: 500 });
+    await requireAdmin();
+    const id = parseId((await ctx.params).id);
+    const body = await readJson(req);
+    if (typeof body.isRead !== "boolean") throw new ApiError(400, "BAD_REQUEST", "isRead must be true or false.");
+    await setInquiryRead(id, body.isRead);
+    return ok({ id, isRead: body.isRead });
+  } catch (e) {
+    return handleError(e, "inquiry PATCH");
   }
 }
 
-export async function DELETE(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(_req: Request, ctx: Ctx) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { id } = await params;
-    await prisma.contactInquiry.delete({ where: { id } });
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Delete inquiry error:", error);
-    return NextResponse.json({ error: "Failed to delete inquiry" }, { status: 500 });
+    await requireAdmin();
+    await deleteInquiry(parseId((await ctx.params).id));
+    return ok({ deleted: true });
+  } catch (e) {
+    return handleError(e, "inquiry DELETE");
   }
 }

@@ -1,52 +1,38 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-import { jwtVerify } from "jose";
+import { NextResponse, type NextRequest } from "next/server";
+import { SESSION_COOKIE, verifySession } from "@/lib/authToken";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || "rupafeeds-secret-admin-key-2026-production"
-);
+/**
+ * Guards the admin area. Pages redirect to /admin/login; API calls get a JSON
+ * 401. The login / first-admin setup endpoints stay public.
+ */
+const PUBLIC_API = new Set(["/api/admin/auth/login", "/api/admin/auth/logout", "/api/admin/auth/status", "/api/admin/auth/setup"]);
 
-export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
 
-  // Only protect /admin routes, excluding /admin/login
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
-    const token = request.cookies.get("rupa_admin_token")?.value;
-
-    if (!token) {
-      const loginUrl = new URL("/admin/login", request.url);
-      loginUrl.searchParams.set("from", pathname);
-      return NextResponse.redirect(loginUrl);
-    }
-
-    try {
-      await jwtVerify(token, JWT_SECRET);
-      return NextResponse.next();
-    } catch {
-      const loginUrl = new URL("/admin/login", request.url);
-      loginUrl.searchParams.set("from", pathname);
-      const response = NextResponse.redirect(loginUrl);
-      response.cookies.delete("rupa_admin_token");
-      return response;
-    }
+  if (pathname.startsWith("/api/admin")) {
+    if (PUBLIC_API.has(pathname) || session) return NextResponse.next();
+    return NextResponse.json(
+      { ok: false, error: { code: "UNAUTHORIZED", message: "Your session has expired. Please sign in again." } },
+      { status: 401 }
+    );
   }
 
-  // If already logged in and visiting /admin/login, redirect to /admin
   if (pathname === "/admin/login") {
-    const token = request.cookies.get("rupa_admin_token")?.value;
-    if (token) {
-      try {
-        await jwtVerify(token, JWT_SECRET);
-        return NextResponse.redirect(new URL("/admin", request.url));
-      } catch {
-        // invalid token, allow viewing login page
-      }
-    }
+    return session ? NextResponse.redirect(new URL("/admin", req.url)) : NextResponse.next();
   }
 
+  if (!session) {
+    const login = new URL("/admin/login", req.url);
+    if (pathname !== "/admin") login.searchParams.set("from", pathname);
+    const res = NextResponse.redirect(login);
+    if (req.cookies.has(SESSION_COOKIE)) res.cookies.delete(SESSION_COOKIE);
+    return res;
+  }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/api/admin/:path*"],
 };

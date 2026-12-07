@@ -1,16 +1,12 @@
-import { videos as defaults, type YouTubeVideo } from "@/config/videos";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Play } from "lucide-react";
+import type { Item, SectionsContent, Video } from "@/content/types";
 
 /**
- * Responsive grid of YouTube embeds. Plain HTML only — independent of the 3D
- * story. Content defaults to config/videos.ts; every prop can override it.
+ * Responsive grid of YouTube embeds. Videos: admin → YouTube videos;
+ * heading: admin → Shared sections.
  */
-type Props = {
-  title?: string;
-  subtitle?: string;
-  videos?: YouTubeVideo[];
-};
+type Props = { heading: SectionsContent["videos"]; videos: Item<Video>[] };
 
 /** Any YouTube link → privacy-enhanced embed URL, or null if unrecognised. */
 function toEmbedUrl(url: string): string | null {
@@ -20,7 +16,7 @@ function toEmbedUrl(url: string): string | null {
 
 const wrap = "mx-auto max-w-site px-4 sm:px-6 lg:px-8";
 
-export function YouTubeVideos({ title = defaults.title, subtitle = defaults.subtitle, videos = defaults.items }: Props) {
+export function YouTubeVideos({ heading, videos }: Props) {
   if (videos.length === 0) return null;
   return (
     <section aria-labelledby="videos-title" className="relative overflow-hidden bg-pond-950 py-14 sm:py-20">
@@ -33,13 +29,12 @@ export function YouTubeVideos({ title = defaults.title, subtitle = defaults.subt
         }}
       />
       <div className={`relative ${wrap}`}>
-        {/* subtitle intentionally not shown (it was commented out before the restyle) */}
-        <SectionHeading id="videos-title" kicker="In the field" title={title} tone="dark" />
+        <SectionHeading id="videos-title" kicker={heading.kicker} title={heading.title} tone="dark" />
         <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-7">
           {videos.map((v, i) => {
             const src = toEmbedUrl(v.url);
             return (
-              <li key={`${i}-${v.url}`} className={videos.length % 2 === 1 && i === videos.length - 1 ? "sm:col-span-2 lg:col-span-1" : undefined}>
+              <li key={v.id} className={videos.length % 2 === 1 && i === videos.length - 1 ? "sm:col-span-2 lg:col-span-1" : undefined}>
                 <figure className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-white/[0.04] p-2 ring-1 ring-white/10 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:bg-white/[0.07] hover:ring-gold-300/50">
                   <div className="relative aspect-video w-full overflow-hidden rounded-[1.35rem] bg-pond-900">
                     {src ? (

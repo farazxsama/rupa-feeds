@@ -1,39 +1,27 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import fs from "fs/promises";
-import path from "path";
+import { ok, handleError, readJson, requireAdmin, parseId } from "@/lib/api";
+import { deleteMedia, updateMediaAlt } from "@/lib/admin/media";
 
-export async function DELETE(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+type Ctx = { params: Promise<{ id: string }> };
+
+/** Body: { alt } */
+export async function PATCH(req: Request, ctx: Ctx) {
   try {
-    const session = await getSession();
-    if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    await requireAdmin();
+    const id = parseId((await ctx.params).id);
+    const body = await readJson(req);
+    await updateMediaAlt(id, typeof body.alt === "string" ? body.alt.trim() : "");
+    return ok({ id });
+  } catch (e) {
+    return handleError(e, "media PATCH");
+  }
+}
 
-    const { id } = await params;
-    const item = await prisma.mediaItem.findUnique({ where: { id } });
-
-    if (!item) {
-      return NextResponse.json({ error: "Media not found" }, { status: 404 });
-    }
-
-    // Attempt to delete file from disk
-    const filePath = path.join(process.cwd(), "public", "uploads", item.filename);
-    try {
-      await fs.unlink(filePath);
-    } catch {
-      // file may already have been removed
-    }
-
-    await prisma.mediaItem.delete({ where: { id } });
-
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Delete media error:", error);
-    return NextResponse.json({ error: "Failed to delete media" }, { status: 500 });
+export async function DELETE(_req: Request, ctx: Ctx) {
+  try {
+    await requireAdmin();
+    await deleteMedia(parseId((await ctx.params).id));
+    return ok({ deleted: true });
+  } catch (e) {
+    return handleError(e, "media DELETE");
   }
 }

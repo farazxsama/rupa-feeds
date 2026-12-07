@@ -1,10 +1,12 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { ok, handleError, requireAdmin } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  try {
+    const s = await requireAdmin();
+    return ok({ id: Number(s.sub), username: s.username });
+  } catch (e) {
+    return handleError(e, "auth/me");
   }
-  return NextResponse.json({ user: session });
 }

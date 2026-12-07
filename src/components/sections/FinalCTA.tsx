@@ -1,5 +1,4 @@
-import { site } from "@/config/site";
-import { products } from "@/config/products";
+import type { HomeContent } from "@/content/types";
 import { ArrowRight } from "lucide-react";
 
 /** Concentric ripples, like a pellet landing on still water. */
@@ -13,9 +12,8 @@ function Ripples({ className = "" }: { className?: string }) {
   );
 }
 
-export function FinalCTA() {
-  const c = site.finalCta;
-  const bag = products.floating.packagingTexture;
+export function FinalCTA({ cta: c }: { cta: HomeContent["finalCta"] }) {
+  const bag = c.image;
   return (
     <section aria-labelledby="cta-title" className="bg-white px-4 pb-6 pt-2 sm:px-6 sm:pb-8 lg:px-8">
       <div
@@ -30,18 +28,20 @@ export function FinalCTA() {
 
         <div className="relative grid items-center gap-10 px-6 py-12 sm:px-12 sm:py-14 lg:grid-cols-[1.35fr_1fr] lg:px-16 lg:py-14">
           <div className="text-center lg:text-left">
-            <p className="kicker kicker-center text-gold-300 lg:[&::after]:hidden">Find your feed</p>
+            {c.kicker && <p className="kicker kicker-center text-gold-300 lg:[&::after]:hidden">{c.kicker}</p>}
             <h2 id="cta-title" className="mt-5 font-display text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-white sm:text-5xl">
               {c.title}
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-white/75 sm:text-lg lg:mx-0">{c.body}</p>
             <div className="mt-9 flex flex-wrap justify-center gap-3 lg:justify-start">
-              <a href={c.button.href} className="btn-gold px-7">
-                {c.button.label} <ArrowRight size={16} aria-hidden="true" />
+              <a href={c.primary.href} className="btn-gold px-7">
+                {c.primary.label} <ArrowRight size={16} aria-hidden="true" />
               </a>
-              <a href={c.secondary.href} className="btn-ghost px-7 backdrop-blur-sm">
-                {c.secondary.label}
-              </a>
+              {c.secondary.label && c.secondary.href && (
+                <a href={c.secondary.href} className="btn-ghost px-7 backdrop-blur-sm">
+                  {c.secondary.label}
+                </a>
+              )}
             </div>
           </div>
 
@@ -53,7 +53,7 @@ export function FinalCTA() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={bag}
-                alt={`${products.floating.name} bag`}
+                alt=""
                 loading="lazy"
                 className="relative h-full w-full rotate-[-6deg] object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,0.45)] transition-transform duration-700 hover:rotate-0 hover:scale-105"
               />

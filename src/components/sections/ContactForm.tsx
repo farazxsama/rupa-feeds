@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { contact } from "@/config/contact";
+import type { ContactContent } from "@/content/types";
 
 type Field = "firstName" | "lastName" | "email" | "phone" | "subject" | "message";
 type Values = Record<Field, string>;
@@ -25,30 +25,42 @@ function validate(v: Values): Errors {
   return e;
 }
 
-/**
- * Submits the contact inquiry to the backend database API.
- */
-async function submitContact(values: Values): Promise<void> {
-  const res = await fetch("/api/contact", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(values),
-  });
-
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(errorData.error || "Failed to submit message");
+class SubmitError extends Error {
+  constructor(
+    message: string,
+    public fields: Errors = {}
+  ) {
+    super(message);
   }
+}
+
+/** POSTs to /api/contact; throws SubmitError with the server's message / field errors. */
+async function submitContact(values: Values, website: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch("/api/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...values, website }),
+    });
+  } catch {
+    throw new SubmitError("You appear to be offline. Check your connection and try again.");
+  }
+  if (res.ok) return;
+  const body = (await res.json().catch(() => null)) as { error?: { message?: string; fields?: Errors } } | null;
+  throw new SubmitError(body?.error?.message ?? "", body?.error?.fields ?? {});
 }
 
 
 const inputCls =
   "mt-2 block w-full rounded-xl border bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition-colors focus:outline-none focus:ring-2 focus:ring-pond-500/40";
 
-export function ContactForm() {
+export function ContactForm({ form }: { form: ContactContent["form"] }) {
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [serverMessage, setServerMessage] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot
   const formRef = useRef<HTMLFormElement>(null);
 
   const set = (field: Field, value: string) => {
@@ -70,10 +82,19 @@ export function ContactForm() {
     }
     setStatus("sending");
     try {
-      await submitContact(values);
+      await submitContact(values, website);
       setValues(EMPTY);
       setStatus("success");
-    } catch {
+    } catch (e) {
+      const err = e instanceof SubmitError ? e : new SubmitError("");
+      if (Object.keys(err.fields).length) {
+        setErrors(err.fields);
+        setStatus("idle");
+        const bad = ORDER.find((f) => err.fields[f]);
+        if (bad) formRef.current?.querySelector<HTMLElement>(`[name="${bad}"]`)?.focus();
+        return;
+      }
+      setServerMessage(err.message);
       setStatus("error");
     }
   };
@@ -99,7 +120,7 @@ export function ContactForm() {
     ) : null;
 
   return (
-    <form ref={formRef} onSubmit={onSubmit} noValidate aria-labelledby="contact-form-title">
+    <form ref={formRef} onSubmit={onSubmit} noValidate aria-labelledby="contact-form-title" className="relative">
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           {label("firstName", "First Name")}
@@ -125,7 +146,7 @@ export function ContactForm() {
           {label("subject", "Subject")}
           <select {...field("subject")} onChange={(e) => set("subject", e.target.value)}>
             <option value="">Choose a subject</option>
-            {contact.form.subjects.map((s) => (
+            {form.subjects.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
@@ -140,6 +161,12 @@ export function ContactForm() {
         </div>
       </div>
 
+      {/* honeypot — hidden from people, filled in by bots */}
+      <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+        <label htmlFor="contact-website">Website</label>
+        <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+      </div>
+
       <div className="mt-7 flex flex-wrap items-center gap-4">
         <button type="submit" disabled={status === "sending"} className="btn-dark disabled:cursor-not-allowed disabled:opacity-60">
           {status === "sending" ? "Sending…" : "Send Message"}
@@ -152,12 +179,12 @@ export function ContactForm() {
       <div aria-live="polite" className="mt-5">
         {status === "success" && (
           <p role="status" className="rounded-2xl border border-emerald-600/25 bg-emerald-50 px-5 py-4 text-[15px] font-medium text-emerald-800">
-            {contact.form.success}
+            {form.success}
           </p>
         )}
         {status === "error" && (
           <p role="alert" className="rounded-2xl border border-red-500/30 bg-red-50 px-5 py-4 text-[15px] font-medium text-red-700">
-            {contact.form.failure}
+            {serverMessage || form.failure}
           </p>
         )}
         {status === "idle" && Object.values(errors).some(Boolean) && (

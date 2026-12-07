@@ -1,7 +1,6 @@
-import { NextResponse } from "next/server";
-import { clearAuthCookie } from "@/lib/auth";
+import { ok } from "@/lib/api";
+import { clearSession } from "@/lib/admin/session";
 
 export async function POST() {
-  await clearAuthCookie();
-  return NextResponse.json({ success: true });
+  return clearSession(ok({ signedOut: true }));
 }
