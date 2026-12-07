@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --nav-h: 64px;
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: auto; /* GSAP owns scroll-linked motion */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: #020250;
+  color: #0e1a17;
+  font-family: Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+  }
+  .btn-primary {
+    @apply btn bg-white text-pond-700 hover:bg-pond-100 focus-visible:ring-white focus-visible:ring-offset-pond-950;
+  }
+  .btn-ghost {
+    @apply btn border border-white/40 text-white hover:bg-white/10 focus-visible:ring-white focus-visible:ring-offset-pond-950;
+  }
+  .btn-dark {
+    @apply btn bg-pond-700 text-white hover:bg-pond-900 focus-visible:ring-pond-500 focus-visible:ring-offset-mist;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.28em];
+  }
+  .btn-gold {
+    @apply btn bg-gradient-to-b from-gold-300 to-gold-500 text-pond-950 shadow-[0_10px_30px_-12px_rgba(195,154,66,0.8)] hover:from-gold-200 hover:to-gold-400 focus-visible:ring-gold-300 focus-visible:ring-offset-pond-950;
+  }
+  /* Small uppercase label with a gold hairline in front of it. */
+  .kicker {
+    @apply inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold-500;
+  }
+  .kicker::before {
+    content: "";
+    @apply block h-px w-8 bg-gradient-to-r from-transparent to-current;
+  }
+  .kicker-center::after {
+    content: "";
+    @apply block h-px w-8 bg-gradient-to-l from-transparent to-current;
+  }
+  /* Fades a horizontal marquee out at both edges. */
+  .edge-fade {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
+  }
+  .glass-panel {
+    @apply rounded-2xl border border-white/10 bg-pond-950/55 text-white shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)] backdrop-blur-md;
+  }
+}
+
+.text-shadow-soft {
+  text-shadow: 0 1px 24px rgba(2, 2, 40, 0.45);
+}
+
+/* Fallback diagram zone emphasis */
+.pond-diagram .zone { transition: opacity 600ms ease; }
+.pond-diagram[data-active="floating"] .zone:not(.z-floating),
+.pond-diagram[data-active="sinking"] .zone:not(.z-sinking),
+.pond-diagram[data-active="polyculture"] .zone:not(.z-poly) { opacity: 0.28; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes scroll-hint {
+  0%, 100% { transform: translateY(0); opacity: 0.5; }
+  50% { transform: translateY(8px); opacity: 1; }
+}
+.animate-scroll-hint { animation: scroll-hint 2.2s ease-in-out infinite; }
+
+/* About page certificates: one copy of the list slides out as the next slides in */
+@keyframes cert-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* Homepage hero still: slow cinematic drift */
+@keyframes hero-drift {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
+}
+.animate-hero-drift { animation: hero-drift 22s ease-in-out infinite alternate; }
