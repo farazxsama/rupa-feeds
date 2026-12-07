@@ -11,5 +11,6 @@ next-env.d.ts
 # local database dumps (contain password hashes / customer data)
 *.sql
 !database/schema.sql
+!database/seed.sql
 # admin uploads (served by /media/...)
 storage/

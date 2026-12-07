@@ -21,7 +21,7 @@ URL flags for QA: `?mode=fallback` (no 3D), `?mode=3d` (force 3D despite reduced
 3. Set the environment variables from `.env.example` (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, optionally `UPLOAD_DIR`) and restart the app.
    If the app runs outside Hostinger, enable **Remote MySQL** for its IP and use the host shown there.
 4. Open `/admin/login` — the first visit offers **Create the first admin**. More admins can be added under *Account*.
-5. In each list (Products, Branches, …) click **Import them to edit** to copy the built-in entries into the database.
+5. Optional: import `database/seed.sql` the same way to fill every page and list with the current built-in content in one go (safe to re-run; never overwrites edits). Without it, click **Import them to edit** in each list. Regenerate it with `npm run db:seed-sql` after changing `src/content/defaults/`.
 
 Without a database the site keeps working with built-in content; the dashboard explains what is missing. The contact form then shows a "please call or WhatsApp us" message instead of saving.
 
