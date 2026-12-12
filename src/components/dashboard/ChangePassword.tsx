@@ -33,7 +33,7 @@ export function ChangePassword() {
   return (
     <Card className="p-6">
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pond-100 text-pond-700">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-dash-100 text-dash-700">
           <KeyRound size={18} aria-hidden="true" />
         </span>
         <div>

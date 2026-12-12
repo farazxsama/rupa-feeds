@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Users } from "lucide-react";
+import { Dropdown } from "@/components/dashboard/Dropdown";
+import { DueToggle } from "./controls";
 import { api, errorMessage } from "@/components/admin/api";
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Skeleton, inputCls } from "@/components/admin/ui";
 import { useBillingMeta } from "./useBillingMeta";
@@ -51,26 +53,14 @@ export default function CustomersList() {
         description="Find a customer by name, village or phone number to see everything they bought and what they still owe."
       />
       <Card className="mb-6 p-4 sm:p-5">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,240px)_auto] sm:items-center">
           <label className="relative block">
             <span className="sr-only">Search customers</span>
             <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, village or phone" className={`${inputCls()} pl-10`} />
           </label>
-          {isSuper && (
-            <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} className={inputCls()}>
-              <option value="">All branches</option>
-              {meta?.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <label className="flex items-center gap-2.5 px-1 text-[13.5px] font-medium text-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-pond-700" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
-            Only with balance due
-          </label>
+          {isSuper && <Dropdown inlineLabel="Branch" value={branch} onChange={setBranch} options={[{ value: "", label: "All branches" }, ...(meta?.branches ?? []).map((b) => ({ value: String(b.id), label: b.name }))]} />}
+          <DueToggle checked={dueOnly} onChange={setDueOnly} />
         </div>
       </Card>
 
@@ -106,9 +96,9 @@ export default function CustomersList() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((c) => (
-                  <tr key={c.id} className="cursor-pointer hover:bg-pond-100/30" onClick={() => router.push(`/billing/customers/${c.id}`)}>
+                  <tr key={c.id} className="cursor-pointer transition-colors hover:bg-zinc-50" onClick={() => router.push(`/billing/customers/${c.id}`)}>
                     <td className="px-5 py-3.5">
-                      <Link href={`/billing/customers/${c.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-slate-900 hover:text-pond-700">
+                      <Link href={`/billing/customers/${c.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-slate-900 hover:text-dash-700">
                         {c.name}
                       </Link>
                       <p className="text-[12.5px] text-slate-500">

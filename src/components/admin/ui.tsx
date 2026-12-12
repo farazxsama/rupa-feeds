@@ -8,11 +8,11 @@ import { AlertTriangle, Info, Loader2, X, XCircle } from "lucide-react";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANT: Record<Variant, string> = {
   primary:
-    "bg-pond-700 text-white shadow-[0_1px_2px_rgba(5,4,170,0.3),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-pond-800 focus-visible:ring-pond-500/40 disabled:bg-pond-700/45 disabled:shadow-none",
+    "bg-dash-700 text-white shadow-[0_1px_2px_rgb(var(--dash-700)/0.3),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-dash-800 focus-visible:ring-dash-500/40 disabled:bg-dash-700/45 disabled:shadow-none",
   secondary:
-    "bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:ring-slate-300 focus-visible:ring-pond-500/40 disabled:text-slate-400",
+    "bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:ring-slate-300 focus-visible:ring-dash-500/40 disabled:text-slate-400",
   danger: "bg-red-600 text-white shadow-[0_1px_2px_rgba(220,38,38,0.3)] hover:bg-red-700 focus-visible:ring-red-500/40 disabled:bg-red-600/45",
-  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-pond-500/40 disabled:text-slate-300",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-dash-500/40 disabled:text-slate-300",
 };
 
 export function Button({
@@ -52,7 +52,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
   return (
     <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-600">{eyebrow}</p>}
+        {eyebrow && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-dash-kicker">{eyebrow}</p>}
         <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] text-slate-900">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-slate-500">{description}</p>}
       </div>
@@ -64,7 +64,7 @@ export function PageHeader({ title, description, actions, eyebrow }: { title: st
 const NOTICE = {
   error: { cls: "border-red-200 bg-red-50 text-red-800", Icon: XCircle },
   warning: { cls: "border-amber-200 bg-amber-50 text-amber-900", Icon: AlertTriangle },
-  info: { cls: "border-pond-100 bg-pond-100/50 text-pond-900", Icon: Info },
+  info: { cls: "border-dash-100 bg-dash-100/50 text-dash-900", Icon: Info },
 };
 
 export function Notice({ tone = "info", title, children, action }: { tone?: keyof typeof NOTICE; title: string; children?: ReactNode; action?: ReactNode }) {
@@ -106,7 +106,7 @@ export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" |
     slate: "bg-slate-100 text-slate-700",
     green: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
     amber: "bg-amber-50 text-amber-800 ring-amber-600/20",
-    blue: "bg-pond-100 text-pond-700 ring-pond-700/10",
+    blue: "bg-dash-100 text-dash-700 ring-dash-700/10",
     red: "bg-red-50 text-red-700 ring-red-600/20",
   }[tone];
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ring-transparent ${cls}`}>{children}</span>;
@@ -214,7 +214,7 @@ export function ConfirmDialog({
 
 export const inputCls = (invalid?: boolean) =>
   `block w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow placeholder:text-slate-400 focus:outline-none focus:ring-4 disabled:bg-slate-50 disabled:text-slate-500 ${
-    invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-pond-500 focus:ring-pond-500/10"
+    invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-dash-500 focus:ring-dash-500/10"
   }`;
 
 export function formatDate(iso: string | null | undefined) {

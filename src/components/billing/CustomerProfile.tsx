@@ -68,13 +68,13 @@ export default function CustomerProfile({ id }: { id: number }) {
 
       <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-center gap-4">
-          <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 font-display text-xl font-bold text-pond-950">
+          <span className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-zinc-900 text-xl font-semibold text-white">
             {c.name.charAt(0).toUpperCase()}
           </span>
           <div>
             <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] text-slate-900">{c.name}</h1>
             <p className="text-[14px] text-slate-500">
-              <a href={`tel:+91${c.phone}`} className="hover:text-pond-700">
+              <a href={`tel:+91${c.phone}`} className="hover:text-dash-700">
                 {formatPhone(c.phone)}
               </a>
               {c.village && ` · ${c.village}`} · customer since {formatDay(c.createdAt.slice(0, 10))}
@@ -99,7 +99,7 @@ export default function CustomerProfile({ id }: { id: number }) {
         </div>
       </div>
 
-      {c.notes && <p className="mb-6 rounded-2xl bg-gold-200/40 px-4 py-3 text-[14px] text-slate-700">📝 {c.notes}</p>}
+      {c.notes && <p className="mb-6 rounded-2xl bg-amber-50 ring-1 ring-amber-100 px-4 py-3 text-[14px] text-slate-700">📝 {c.notes}</p>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Bills" value={formatNumber(c.bills)} sub={c.lastPurchase ? `Last on ${formatDay(c.lastPurchase)}` : "No bills yet"} />
@@ -119,7 +119,7 @@ export default function CustomerProfile({ id }: { id: number }) {
             {sales.map((s) => (
               <li key={s.id} className="grid gap-3 px-5 py-4 sm:grid-cols-[140px_minmax(0,1fr)_auto] sm:items-center">
                 <div>
-                  <Link href={`/billing/sales/${s.id}`} className="font-semibold text-slate-900 hover:text-pond-700">
+                  <Link href={`/billing/sales/${s.id}`} className="font-semibold text-slate-900 hover:text-dash-700">
                     {s.billNo}
                   </Link>
                   <p className="text-[12.5px] text-slate-500">

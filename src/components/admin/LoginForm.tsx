@@ -57,25 +57,28 @@ export default function LoginForm({ variant = "admin" }: { variant?: "admin" | "
     }
   };
 
+  const bare = variant === "billing";
   return (
     <div className="w-full max-w-[420px]">
-      <div className="mb-8">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/rupa-logo.png" alt="" className="h-14 w-auto lg:hidden" />
-        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-600 lg:mt-0">{variant === "billing" ? "Billing counter" : "Content studio"}</p>
-        <h1 className="mt-2 font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900">
-          {setup ? "Create the super admin" : "Welcome back"}
+      <div className={bare ? "mb-7" : "mb-8"}>
+        {!bare && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/img/rupa-logo.png" alt="" className="h-14 w-auto lg:hidden" />
+        )}
+        <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] text-dash-kicker ${bare ? "" : "mt-5 lg:mt-0"}`}>{variant === "billing" ? "Billing counter" : "Content studio"}</p>
+        <h1 className={`mt-2 font-bold leading-tight text-slate-900 ${bare ? "text-[30px] tracking-[-0.025em]" : "font-display text-[28px] tracking-[-0.02em]"}`}>
+          {setup ? "Create the super admin" : bare ? "Sign in to the counter" : "Welcome back"}
         </h1>
-        <p className="mt-1.5 text-[14px] text-slate-500">
+        <p className="mt-2 text-[14.5px] leading-relaxed text-slate-500">
           {setup
             ? "No account exists yet. Choose the username and password for the super admin."
             : variant === "billing"
-              ? "Sign in with the account your super admin gave you."
+              ? "Use the username and password your super admin gave you."
               : "Sign in to manage the website and billing."}
         </p>
       </div>
 
-      <div className="rounded-3xl bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] ring-1 ring-slate-200/70 sm:p-8">
+      <div className={bare ? "" : "rounded-3xl bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] ring-1 ring-slate-200/70 sm:p-8"}>
         <div className="space-y-3">
           {params.get("expired") && !message && <Notice tone="info" title="Your session has ended">Please sign in again to continue.</Notice>}
           {statusError && <Notice tone="error" title="Can't reach the server">{statusError}</Notice>}
@@ -150,18 +153,20 @@ export default function LoginForm({ variant = "admin" }: { variant?: "admin" | "
           <button
             type="submit"
             disabled={busy || blocked || !status}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-pond-700 px-4 py-3 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgba(5,4,170,0.3),inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors hover:bg-pond-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pond-500/30 disabled:cursor-not-allowed disabled:bg-pond-700/50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-dash-700 px-4 py-3 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgb(var(--dash-700)/0.3),inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors hover:bg-dash-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-dash-500/30 disabled:cursor-not-allowed disabled:bg-dash-700/50"
           >
             {busy || !status ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />}
             {setup ? "Create admin and sign in" : "Sign in"}
           </button>
         </form>
       </div>
-      <p className="mt-6 text-center text-[13px] text-slate-500">
-        <a href="/" className="hover:text-slate-800 hover:underline">
-          ← Back to the website
-        </a>
-      </p>
+      {!bare && (
+        <p className="mt-6 text-center text-[13px] text-slate-500">
+          <a href="/" className="hover:text-slate-800 hover:underline">
+            ← Back to the website
+          </a>
+        </p>
+      )}
     </div>
   );
 }

@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Package, ReceiptText, Wallet } from "lucide-react";
+import { Dropdown } from "@/components/dashboard/Dropdown";
 import { api, errorMessage } from "@/components/admin/api";
-import { Badge, Button, Card, Notice, PageHeader, inputCls } from "@/components/admin/ui";
+import { Badge, Button, Card, Notice, PageHeader } from "@/components/admin/ui";
 import { DashboardSkeleton } from "@/components/admin/skeletons";
 import { useBillingMeta } from "./useBillingMeta";
 import { StatTile } from "./StatTile";
@@ -39,14 +40,7 @@ export default function Reports() {
         description={meta ? `Figures up to ${formatDay(meta.today)}.` : undefined}
         actions={
           isSuper ? (
-            <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} className={`${inputCls()} w-56`}>
-              <option value="">All branches</option>
-              {meta?.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+            <Dropdown className="w-64" align="right" inlineLabel="Branch" value={branch} onChange={setBranch} options={[{ value: "", label: "All branches" }, ...(meta?.branches ?? []).map((b) => ({ value: String(b.id), label: b.name }))]} />
           ) : undefined
         }
       />
@@ -96,7 +90,7 @@ export default function Reports() {
                       {stats.byBranch.map((b) => (
                         <tr key={b.branchId}>
                           <td className="px-5 py-3 font-semibold text-slate-900">
-                            <button type="button" className="hover:text-pond-700" onClick={() => setBranch(String(b.branchId))}>
+                            <button type="button" className="hover:text-dash-700" onClick={() => setBranch(String(b.branchId))}>
                               {b.branchName}
                             </button>
                           </td>
@@ -130,7 +124,7 @@ export default function Reports() {
                           </span>
                         </div>
                         <div className="h-2 rounded-full bg-slate-100">
-                          <div className="h-2 rounded-full bg-pond-500" style={{ width: `${Math.max(3, (p.bags / max) * 100)}%` }} />
+                          <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${Math.max(3, (p.bags / max) * 100)}%` }} />
                         </div>
                       </li>
                     );
@@ -147,7 +141,7 @@ export default function Reports() {
                 <ul className="divide-y divide-slate-100">
                   {stats.dueCustomers.map((c) => (
                     <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <Link href={`/billing/customers/${c.id}`} className="min-w-0 hover:text-pond-700">
+                      <Link href={`/billing/customers/${c.id}`} className="min-w-0 hover:text-dash-700">
                         <span className="block truncate text-[14px] font-semibold text-slate-900">{c.name}</span>
                         <span className="block text-[12.5px] text-slate-500">{formatPhone(c.phone)}</span>
                       </Link>
@@ -162,7 +156,7 @@ export default function Reports() {
           <Card className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <h2 className="font-display text-base font-bold text-slate-900">Latest bills</h2>
-              <Link href="/billing/sales" className="text-[13px] font-semibold text-pond-700 hover:underline">
+              <Link href="/billing/sales" className="text-[13px] font-semibold text-dash-700 hover:underline">
                 All bills
               </Link>
             </div>
@@ -172,7 +166,7 @@ export default function Reports() {
               <ul className="divide-y divide-slate-100">
                 {stats.recent.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/billing/sales/${s.id}`} className="grid gap-1 px-5 py-3 hover:bg-pond-100/30 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                    <Link href={`/billing/sales/${s.id}`} className="grid gap-1 px-5 py-3 hover:bg-zinc-50 sm:grid-cols-[150px_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
                       <span className="font-semibold text-slate-900">{s.billNo}</span>
                       <span className="truncate text-[13.5px] text-slate-600">
                         {s.customerName} · {s.itemsSummary}
@@ -202,7 +196,7 @@ function DailyBars({ data }: { data: BillingStats["daily"] }) {
           {data.map((d, i) => (
             <div key={d.date} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
               <div
-                className={`w-full rounded-t-[4px] transition-colors ${d.amount ? (hover === i ? "bg-pond-700" : "bg-pond-500") : "bg-slate-200"}`}
+                className={`w-full rounded-t-[4px] transition-colors ${d.amount ? (hover === i ? "bg-emerald-600" : "bg-emerald-500") : "bg-slate-200"}`}
                 style={{ height: d.amount ? `${Math.max(2, (d.amount / max) * 100)}%` : "2px" }}
               />
             </div>

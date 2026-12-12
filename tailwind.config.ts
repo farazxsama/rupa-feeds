@@ -29,6 +29,16 @@ const config: Config = {
           500: "#C39A42",
           600: "#9E7A2E",
         },
+        /**
+         * Dashboard accent, themed with CSS variables (globals.css): navy in the
+         * admin, neutral charcoal inside `.theme-billing`. Shared dashboard UI
+         * uses `dash-*` so one component set serves both.
+         */
+        dash: {
+          ...Object.fromEntries([50, 100, 300, 500, 600, 700, 800, 900, 950].map((n) => [n, `rgb(var(--dash-${n}) / <alpha-value>)`])),
+          /** Small uppercase kickers above page titles. */
+          kicker: "rgb(var(--dash-kicker) / <alpha-value>)",
+        },
         mist: "#F4F1EA",
         sand: "#E8E1D2",
       },

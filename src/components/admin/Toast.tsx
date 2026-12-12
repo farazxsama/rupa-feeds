@@ -25,7 +25,7 @@ const ICON = { success: CheckCircle2, error: AlertTriangle, info: Info };
 const TONE = {
   success: "border-emerald-200 bg-white text-emerald-700",
   error: "border-red-200 bg-white text-red-700",
-  info: "border-pond-100 bg-white text-pond-700",
+  info: "border-dash-100 bg-white text-dash-700",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

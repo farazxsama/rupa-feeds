@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Plus, ReceiptText, Search } from "lucide-react";
+import { Dropdown } from "@/components/dashboard/Dropdown";
+import { DueToggle, PAYMENT_ICONS } from "./controls";
 import { api, errorMessage } from "@/components/admin/api";
 import { Badge, Button, Card, EmptyState, Notice, PageHeader, Skeleton, inputCls } from "@/components/admin/ui";
 import { useBillingMeta } from "./useBillingMeta";
@@ -125,7 +127,7 @@ export default function SalesList() {
 
       {/* filters */}
       <Card className="mb-6 space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Date range">
+        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-zinc-100 p-1" role="group" aria-label="Date range">
           {RANGES.map((r) => (
             <button
               key={r.id}
@@ -135,7 +137,7 @@ export default function SalesList() {
                 setRange(r.id);
                 if (r.id === "custom" && meta && !custom.from) setCustom({ from: addDays(meta.today, -30), to: meta.today });
               }}
-              className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${range === r.id ? "bg-pond-700 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all ${range === r.id ? "bg-white text-zinc-950 shadow-[0_1px_3px_rgba(0,0,0,0.1)] ring-1 ring-zinc-200/70" : "text-zinc-500 hover:text-zinc-900"}`}
             >
               {r.label}
             </button>
@@ -159,28 +161,14 @@ export default function SalesList() {
               </label>
             </>
           )}
-          {isSuper && (
-            <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)} className={inputCls()}>
-              <option value="">All branches</option>
-              {meta?.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <select aria-label="Payment mode" value={mode} onChange={(e) => setMode(e.target.value)} className={inputCls()}>
-            <option value="">Any payment</option>
-            {PAYMENT_MODES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <label className="flex items-center gap-2.5 rounded-xl px-1 text-[13.5px] font-medium text-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-pond-700" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
-            Only with balance due
-          </label>
+          {isSuper && <Dropdown inlineLabel="Branch" value={branch} onChange={setBranch} options={[{ value: "", label: "All branches" }, ...(meta?.branches ?? []).map((b) => ({ value: String(b.id), label: b.name }))]} />}
+          <Dropdown
+            inlineLabel="Payment"
+            value={mode}
+            onChange={setMode}
+            options={[{ value: "", label: "Any" }, ...PAYMENT_MODES.map((m) => ({ value: m.value, label: m.label, icon: PAYMENT_ICONS[m.value] }))]}
+          />
+          <DueToggle checked={dueOnly} onChange={setDueOnly} />
         </div>
       </Card>
 
@@ -232,9 +220,9 @@ export default function SalesList() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.rows.map((r) => (
-                  <tr key={r.id} className="cursor-pointer transition-colors hover:bg-pond-100/30" onClick={() => router.push(`/billing/sales/${r.id}`)}>
+                  <tr key={r.id} className="cursor-pointer transition-colors hover:bg-zinc-50" onClick={() => router.push(`/billing/sales/${r.id}`)}>
                     <td className="px-5 py-3.5">
-                      <Link href={`/billing/sales/${r.id}`} className="font-semibold text-slate-900 hover:text-pond-700" onClick={(e) => e.stopPropagation()}>
+                      <Link href={`/billing/sales/${r.id}`} className="font-semibold text-slate-900 hover:text-dash-700" onClick={(e) => e.stopPropagation()}>
                         {r.billNo}
                       </Link>
                       <p className="text-[12.5px] text-slate-500">{formatDay(r.saleDate)}</p>

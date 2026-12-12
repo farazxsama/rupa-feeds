@@ -17,7 +17,7 @@ export function DashboardError({ error, reset, loginHref }: { error: Error & { d
         </p>
         {error.digest && <p className="mt-3 text-[12px] text-slate-400">Error reference: {error.digest}</p>}
         <div className="mt-6 flex flex-wrap gap-3">
-          <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-xl bg-pond-700 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-pond-800">
+          <button type="button" onClick={reset} className="inline-flex items-center gap-2 rounded-xl bg-dash-700 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-dash-800">
             <RotateCcw size={16} aria-hidden="true" /> Try again
           </button>
           <a href={loginHref} className="inline-flex items-center rounded-xl px-4 py-2.5 text-[14px] font-semibold text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">

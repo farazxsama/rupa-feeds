@@ -97,3 +97,29 @@ body {
   to { transform: scale(1.09) translate3d(-1.2%, -0.8%, 0); }
 }
 .animate-hero-drift { animation: hero-drift 22s ease-in-out infinite alternate; }
+
+/* Dashboard accent tokens (tailwind `dash-*`). Admin = brand navy; billing = neutral. */
+:root {
+  --dash-50: 244 244 255;
+  --dash-100: 233 233 254;
+  --dash-300: 168 167 247;
+  --dash-500: 47 46 224;
+  --dash-600: 26 25 196;
+  --dash-700: 5 4 170;
+  --dash-800: 4 4 143;
+  --dash-900: 3 3 120;
+  --dash-950: 2 2 80;
+  --dash-kicker: 158 122 46;
+}
+.theme-billing {
+  --dash-50: 250 250 250;
+  --dash-100: 244 244 245;
+  --dash-300: 212 212 216;
+  --dash-500: 113 113 122;
+  --dash-600: 63 63 70;
+  --dash-700: 24 24 27;
+  --dash-800: 9 9 11;
+  --dash-900: 24 24 27;
+  --dash-950: 9 9 11;
+  --dash-kicker: 4 120 87;
+}

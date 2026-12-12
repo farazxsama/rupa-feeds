@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function BillingRootLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${uiFont.variable} font-ui antialiased`}>{children}</div>;
+  return <div className={`${uiFont.variable} theme-billing font-ui antialiased`}>{children}</div>;
 }

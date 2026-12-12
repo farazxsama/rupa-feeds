@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { CheckCircle2, History, Phone, Plus, Printer, ReceiptText, Repeat2, Trash2, UserCheck, UserPlus, X } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, History, Package, Phone, Plus, Printer, ReceiptText, Repeat2, Trash2, UserCheck, UserPlus, X } from "lucide-react";
 import { AdminApiError, api, errorMessage } from "@/components/admin/api";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, Button, Card, Modal, Notice, PageHeader } from "@/components/admin/ui";
-import { SelectInput, TextInput } from "@/components/dashboard/inputs";
+import { TextInput } from "@/components/dashboard/inputs";
+import { Dropdown } from "@/components/dashboard/Dropdown";
+import { PAYMENT_ICONS } from "./controls";
 import { invalidateBillingMeta, useBillingMeta } from "./useBillingMeta";
 import {
   MAX_ITEMS,
@@ -288,8 +290,8 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
           {/* ---------------- customer ---------------- */}
           <Card className="p-5 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-[15px] font-bold text-slate-900">
-                <Phone size={16} className="text-pond-700" aria-hidden="true" /> Customer
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+                <Phone size={16} className="text-dash-700" aria-hidden="true" /> Customer
               </h2>
               {customer.id ? (
                 <span className="flex items-center gap-2">
@@ -353,8 +355,8 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
           {/* ---------------- items ---------------- */}
           <Card className="p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 font-display text-[15px] font-bold text-slate-900">
-                <ReceiptText size={16} className="text-pond-700" aria-hidden="true" /> Feed bags
+              <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+                <ReceiptText size={16} className="text-dash-700" aria-hidden="true" /> Feed bags
               </h2>
               {err("items") && <span className="text-[12.5px] font-medium text-red-600">{err("items")}</span>}
             </div>
@@ -367,24 +369,19 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
               <span className="text-right">Amount</span>
               <span />
             </div>
-            <datalist id="billing-products">
-              {meta?.products.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
             <ul className="space-y-3">
               {rows.map((r, i) => {
                 const amount = (Number(r.bags) > 0 ? Number(r.bags) : 0) * ((toPaise(r.rate) ?? 0) / 100);
                 return (
                   <li key={r.key} className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50/70 p-3 ring-1 ring-slate-100 md:grid-cols-[minmax(0,1fr)_72px_76px_108px_108px_36px] md:items-start md:bg-transparent md:p-0 md:ring-0">
-                    <CellInput
+                    <FeedField
                       className="col-span-2 md:col-span-1"
-                      label="Feed"
-                      list="billing-products"
-                      placeholder="Choose or type a feed"
+                      products={meta?.products ?? []}
                       value={r.productName}
                       onChange={(v) => setRow(r.key, { productName: v })}
-                      onBlur={() => !r.rate && r.productName && setRow(r.key, { rate: lastRate(r.productName) })}
+                      onCommit={(name) => {
+                        if (name.trim()) setRows((rs) => rs.map((x) => (x.key === r.key && !x.rate ? { ...x, rate: lastRate(name) } : x)));
+                      }}
                       error={err(`items.${i}.productName`)}
                     />
                     <CellInput label="Bag (kg)" inputMode="decimal" placeholder="—" value={r.bagSizeKg} onChange={(v) => setRow(r.key, { bagSizeKg: v })} error={err(`items.${i}.bagSizeKg`)} />
@@ -407,7 +404,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
               type="button"
               onClick={addRow}
               disabled={rows.length >= MAX_ITEMS}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-dashed border-pond-300 px-4 py-2.5 text-[13.5px] font-semibold text-pond-700 transition-colors hover:border-pond-500 hover:bg-pond-100/50 disabled:opacity-40"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-dashed border-dash-300 px-4 py-2.5 text-[13.5px] font-semibold text-dash-700 transition-colors hover:border-dash-500 hover:bg-dash-100/50 disabled:opacity-40"
             >
               <Plus size={16} aria-hidden="true" /> Add another feed
             </button>
@@ -415,18 +412,18 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
 
           {/* ---------------- more ---------------- */}
           <Card className="p-5 sm:p-6">
-            <h2 className="mb-4 font-display text-[15px] font-bold text-slate-900">Other details</h2>
+            <h2 className="mb-4 text-[15px] font-semibold text-slate-900">Other details</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <TextInput label="Bill date" type="date" name="saleDate" max={meta?.today} value={saleDate} onChange={setSaleDate} error={err("saleDate")} />
               {isSuper ? (
-                <SelectInput label="Branch" name="branchId" value={branchId} onChange={setBranchId} error={err("branchId")}>
-                  <option value="">Choose a branch…</option>
-                  {meta?.branches.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </SelectInput>
+                <Dropdown
+                  label="Branch"
+                  placeholder="Choose a branch…"
+                  value={branchId}
+                  onChange={setBranchId}
+                  error={err("branchId")}
+                  options={(meta?.branches ?? []).map((b) => ({ value: String(b.id), label: b.name, hint: b.address || undefined }))}
+                />
               ) : (
                 <TextInput label="Branch" name="branch" value={branchName ?? ""} onChange={() => {}} disabled />
               )}
@@ -441,7 +438,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Anything to remember about this sale (printed on the bill)"
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 hover:border-slate-300 focus:border-pond-500 focus:outline-none focus:ring-4 focus:ring-pond-500/10"
+                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 hover:border-slate-300 focus:border-dash-500 focus:outline-none focus:ring-4 focus:ring-dash-500/10"
                 />
               </label>
             </div>
@@ -451,10 +448,10 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
         {/* ---------------- summary / payment ---------------- */}
         <div className="xl:sticky xl:top-24">
           <Card className="overflow-hidden">
-            <div className="bg-[linear-gradient(160deg,#05058c_0%,#030360_100%)] px-6 py-5 text-white">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-300">Bill total</p>
-              <p className="mt-1 font-display text-[34px] font-bold leading-none tabular-nums">{formatMoney(totals.total)}</p>
-              <p className="mt-2 text-[13px] text-white/65">
+            <div className="bg-zinc-900 px-6 py-5 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">Bill total</p>
+              <p className="mt-1 text-[36px] font-bold leading-none tracking-[-0.03em] tabular-nums">{formatMoney(totals.total)}</p>
+              <p className="mt-2 text-[13px] text-zinc-400">
                 {formatNumber(totals.bags)} bag{totals.bags === 1 ? "" : "s"} · {rows.filter((r) => r.productName.trim()).length} feed line(s)
               </p>
             </div>
@@ -479,10 +476,11 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                         setMode(m.value);
                         if (!paidTouched) setPaid("");
                       }}
-                      className={`rounded-xl px-3 py-2.5 text-[13px] font-semibold ring-1 ring-inset transition-all ${
+                      className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[13px] font-semibold ring-1 ring-inset transition-all ${
                         m.value === "credit" ? "col-span-2" : ""
-                      } ${mode === m.value ? "bg-pond-700 text-white shadow-[0_1px_2px_rgba(5,4,170,0.3)] ring-pond-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"}`}
+                      } ${mode === m.value ? "bg-zinc-900 text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] ring-zinc-900" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50 hover:ring-slate-300"}`}
                     >
+                      <span className={mode === m.value ? "text-white/80" : "text-slate-400"}>{PAYMENT_ICONS[m.value]}</span>
                       {m.label}
                     </button>
                   ))}
@@ -506,7 +504,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                 }}
                 error={err("amountPaid")}
                 hint={paidTouched ? (
-                  <button type="button" className="font-semibold text-pond-700 hover:underline" onClick={() => { setPaidTouched(false); setPaid(""); }}>
+                  <button type="button" className="font-semibold text-dash-700 hover:underline" onClick={() => { setPaidTouched(false); setPaid(""); }}>
                     Reset to {mode === "credit" ? "₹0" : "full amount"}
                   </button>
                 ) : undefined}
@@ -514,7 +512,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
 
               <div className={`flex items-center justify-between rounded-xl px-4 py-3 ${due > 0 ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"}`}>
                 <span className="text-[13px] font-semibold">{due > 0 ? "Balance due" : "Fully paid"}</span>
-                <span className="font-display text-lg font-bold tabular-nums">{formatMoney(due)}</span>
+                <span className="text-lg font-bold tabular-nums">{formatMoney(due)}</span>
               </div>
 
               <Button type="submit" loading={saving} disabled={!meta || loading} className="w-full !py-3.5 !text-[15px]" icon={<CheckCircle2 size={18} aria-hidden="true" />}>
@@ -596,11 +594,141 @@ function CellInput({
           aria-invalid={error ? true : undefined}
           onChange={(e) => onChange(e.target.value)}
           className={`block w-full rounded-xl border bg-white py-2.5 text-[14px] tabular-nums text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-300 focus:outline-none focus:ring-4 ${prefix ? "pl-7 pr-3" : "px-3"} ${
-            error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-pond-500 focus:ring-pond-500/10"
+            error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-dash-500 focus:ring-dash-500/10"
           }`}
         />
       </span>
       {error && <span className="mt-1 block text-[12px] font-medium text-red-600">{error}</span>}
+    </label>
+  );
+}
+
+/** Feed name with a custom suggestion list of the catalogue (free text allowed for other feeds). */
+function FeedField({
+  value,
+  onChange,
+  onCommit,
+  products,
+  error,
+  className = "",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  /** Called when a feed is picked or the field is left (fills the remembered rate). */
+  onCommit: (name: string) => void;
+  products: string[];
+  error?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useRef(`feeds-${Math.random().toString(36).slice(2, 8)}`).current;
+  const q = value.trim().toLowerCase();
+  const exact = products.some((p) => p.toLowerCase() === q);
+  const matches = q && !exact ? products.filter((p) => p.toLowerCase().includes(q)) : products;
+  const show = open && matches.length > 0;
+
+  const pick = (p: string) => {
+    onChange(p);
+    setOpen(false);
+    onCommit(p);
+  };
+
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-[12px] font-semibold text-slate-500 md:sr-only">Feed</span>
+      <span className="relative block">
+        <Package size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          ref={inputRef}
+          role="combobox"
+          aria-label="Feed"
+          aria-expanded={show}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={show ? `${listId}-${hi}` : undefined}
+          aria-invalid={error ? true : undefined}
+          autoComplete="off"
+          placeholder="Choose or type a feed"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+            setHi(0);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            onCommit(value);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              if (!open) setOpen(true);
+              else setHi((h) => Math.min(h + 1, matches.length - 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setHi((h) => Math.max(h - 1, 0));
+            } else if (e.key === "Enter" && show) {
+              e.preventDefault();
+              pick(matches[hi]);
+            } else if (e.key === "Escape" && show) {
+              e.preventDefault();
+              setOpen(false);
+            }
+          }}
+          className={`block w-full rounded-xl border bg-white py-2.5 pl-9 pr-9 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 focus:outline-none focus:ring-4 ${
+            error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-dash-500 focus:ring-dash-500/10"
+          }`}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setOpen((o) => !o);
+            inputRef.current?.focus();
+          }}
+          className="absolute inset-y-0 right-0 flex items-center px-2.5 text-slate-400 hover:text-slate-700"
+        >
+          <ChevronDown size={16} className={`transition-transform ${show ? "rotate-180" : ""}`} />
+        </button>
+        {show && (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Feeds"
+            className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-72 min-w-[240px] overflow-y-auto rounded-xl bg-white p-1 shadow-[0_20px_40px_-12px_rgba(15,23,42,0.25)] ring-1 ring-slate-200"
+          >
+            <li role="presentation" className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+              {q && !exact ? "Matching feeds" : "Our feeds"}
+            </li>
+            {matches.map((p, i) => (
+              <li
+                key={p}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={p === value}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(p)}
+                onMouseEnter={() => setHi(i)}
+                className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-slate-800 ${i === hi ? "bg-slate-100" : ""}`}
+              >
+                {p}
+                {p === value && <Check size={15} aria-hidden="true" className="text-slate-900" />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </span>
+      {error ? (
+        <span className="mt-1 block text-[12px] font-medium text-red-600">{error}</span>
+      ) : q && !exact && matches.length === 0 && open ? (
+        <span className="mt-1 block text-[12px] text-slate-500">New feed name — it will be saved as typed.</span>
+      ) : null}
     </label>
   );
 }
@@ -717,7 +845,7 @@ const CustomerField = forwardRef<
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(c)}
                 onMouseEnter={() => setHi(i)}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ${i === hi ? "bg-pond-100/60" : ""}`}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ${i === hi ? "bg-dash-100/60" : ""}`}
               >
                 <span className="min-w-0">
                   <span className="block truncate text-[14px] font-semibold text-slate-900">{c.name}</span>
@@ -766,11 +894,11 @@ function PurchaseHistory({ profile, onRepeat, editingId }: { profile: { customer
           </div>
         ))}
       </div>
-      {c.notes && <p className="mt-3 rounded-xl bg-gold-200/40 px-3.5 py-2.5 text-[13px] text-slate-700">📝 {c.notes}</p>}
+      {c.notes && <p className="mt-3 rounded-xl bg-amber-50 ring-1 ring-amber-100 px-3.5 py-2.5 text-[13px] text-slate-700">📝 {c.notes}</p>}
       <div className="mt-4">
         <p className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-slate-500">
           <History size={14} aria-hidden="true" /> Previous purchases
-          <Link href={`/billing/customers/${c.id}`} className="ml-auto font-semibold text-pond-700 hover:underline">
+          <Link href={`/billing/customers/${c.id}`} className="ml-auto font-semibold text-dash-700 hover:underline">
             Full history
           </Link>
         </p>
@@ -784,7 +912,7 @@ function PurchaseHistory({ profile, onRepeat, editingId }: { profile: { customer
                 <span className="min-w-0 flex-1 truncate text-slate-600">{s.items.map((i) => `${i.productName} × ${i.bags}`).join(", ")}</span>
                 <span className="tabular-nums font-semibold text-slate-900">{formatMoney(s.total)}</span>
                 {s.due > 0 && <Badge tone="amber">Due {formatMoney(s.due)}</Badge>}
-                <button type="button" onClick={() => onRepeat(s)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-pond-700 hover:bg-pond-100/60">
+                <button type="button" onClick={() => onRepeat(s)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-dash-700 hover:bg-dash-100/60">
                   <Repeat2 size={14} aria-hidden="true" /> Repeat
                 </button>
               </li>
