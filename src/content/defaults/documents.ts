@@ -19,6 +19,7 @@ import type {
 const settings: Settings = {
   brand: "Rupa Feeds",
   wordmark: "RUPA FEEDS",
+  headerTagline: "Best Feed, Best Growth",
   logoImage: "/img/rupa-logo.png",
   nav: [
     { label: "Home", href: "/" },
@@ -48,6 +49,7 @@ const settings: Settings = {
     title: "Rupa Feeds — Nutrition That Moves With Your Pond",
     description:
       "Floating, sinking and polyculture fish feed from Rupa Feeds — specialized feed for different feeding zones and aquaculture needs.",
+    keywords: "fish feed, aquaculture feed, floating fish feed, sinking fish feed, polyculture feed, shrimp feed, Rupa Feeds",
   },
 };
 
@@ -108,6 +110,13 @@ const about: AboutContent = {
     title: "About Us — Rupa Feeds",
     description:
       "A fast-growing aquaculture nutrition company committed to delivering high-quality fish feed solutions that help farmers achieve higher productivity and profitability.",
+    keywords: "Rupa Feeds, about Rupa Feeds, aquaculture nutrition company, fish feed manufacturer",
+  },
+  hero: {
+    image: "/img/about-banner.jpeg",
+    eyebrow: "About us",
+    title: "About Rupa Feeds",
+    body: "A fast-growing aquaculture nutrition company committed to delivering high-quality fish feed solutions that help farmers achieve higher productivity and profitability.",
   },
   heroVideo: "/video/about-page-video.mp4",
   heroPoster: "/img/about-banner.jpeg",
@@ -148,8 +157,10 @@ const contact: ContactContent = {
   seo: {
     title: "Contact Us — Rupa Feeds",
     description: "Questions about our feeds, technical support or becoming a dealer? Reach out and our team will be glad to help.",
+    keywords: "contact Rupa Feeds, fish feed dealer, fish feed enquiry, Rupa Feeds phone number",
   },
   hero: {
+    image: "/img/about-banner.jpeg",
     eyebrow: "Contact us",
     title: "Get in Touch",
     body: "Questions about our feeds, technical support or becoming a dealer? Reach out and our team will be glad to help.",
@@ -161,7 +172,6 @@ const contact: ContactContent = {
     kicker: "Write to us",
     title: "Send Us a Message",
     body: "Fill in the form and we will get back to you.",
-    subjects: ["Product Inquiry", "Technical Support", "Dealer Network", "Other"],
     success: "Thank you. Your message has been received and our team will get back to you soon.",
     failure: "Sorry, something went wrong and your message was not sent. Please try again or call us.",
   },
@@ -185,8 +195,9 @@ const contact: ContactContent = {
 };
 
 const branchesPage: BranchesPageContent = {
-  seo: { title: "Our Branches — Rupa Feeds", description: "Visit or call any of our branches for our floating, sinking and polyculture feeds." },
+  seo: { title: "Our Branches — Rupa Feeds", description: "Visit or call any of our branches for our floating, sinking and polyculture feeds.", keywords: "Rupa Feeds branches, fish feed shop near me, fish feed dealer near me" },
   hero: {
+    image: "/img/gallery/gallery-3.jpg",
     eyebrow: "Our branches",
     title: "Find a Rupa Feeds branch near you",
     body: "Visit or call any of our branches for our floating, sinking and polyculture feeds.",
@@ -204,8 +215,10 @@ const galleryPage: GalleryPageContent = {
     title: "Gallery — Rupa Feeds",
     description:
       "Explore moments from our advanced feed manufacturing facilities, thriving pond ecosystems, hardworking farmers, and our daily commitment to aquaculture excellence.",
+    keywords: "Rupa Feeds gallery, fish feed factory, aquaculture ponds, fish farming photos",
   },
   hero: {
+    image: "/img/gallery/gallery-1.jpg",
     eyebrow: "Visual Journey",
     title: "Life in Aquaculture: Our Ponds, Feeds & Farmers",
     body: "Explore moments from our advanced feed manufacturing facilities, thriving pond ecosystems, hardworking farmers, and our daily commitment to aquaculture excellence.",
@@ -217,8 +230,10 @@ const productsPage: ProductsPageContent = {
     title: "Products — Rupa Feeds",
     description:
       "Scientifically formulated floating, sinking and polyculture feeds for faster growth, better FCR, improved immunity, and higher farmer profits.",
+    keywords: "fish feed products, floating feed, sinking feed, polyculture feed, Rupa Feeds products",
   },
   hero: {
+    image: "/img/hero-intro.jpg",
     eyebrow: "Our products",
     title: "Feeds for every pond",
     body: "Scientifically formulated floating, sinking and polyculture feeds for faster growth, better FCR, improved immunity, and higher farmer profits.",
@@ -239,6 +254,7 @@ const productsPage: ProductsPageContent = {
     button: { label: "Contact Us", href: "/contact" },
   },
   detail: {
+    banner: "/img/gallery/gallery-2.jpg",
     relatedKicker: "Related products",
     relatedTitle: "Explore our other feeds",
     ctaTitle: "Talk to us about {name}",

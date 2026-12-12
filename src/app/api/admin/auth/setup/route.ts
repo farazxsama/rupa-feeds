@@ -15,8 +15,8 @@ export async function POST(req: Request) {
     if (body.password !== body.confirm) fields.confirm = "The passwords don't match.";
     if (Object.keys(fields).length) throw new ApiError(422, "VALIDATION", "Please fix the highlighted fields.", fields);
     if ((await countAdmins()) > 0) throw new ApiError(403, "SETUP_DONE", "An admin account already exists. Sign in instead.");
-    const id = await createAdmin(username, password);
-    return attachSession(ok({ username }, 201), { id, username });
+    const id = await createAdmin(username, password, { role: "super_admin", fullName: username });
+    return attachSession(ok({ username, role: "super_admin", home: "/admin" }, 201), { id, username, role: "super_admin" });
   } catch (e) {
     return handleError(e, "auth/setup");
   }

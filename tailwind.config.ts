@@ -35,6 +35,8 @@ const config: Config = {
       fontFamily: {
         display: ["Plus Jakarta Sans", "system-ui", "sans-serif"],
         sans: ["Manrope", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        /** Dashboards (admin + billing): Inter, loaded with next/font in their layouts. */
+        ui: ["var(--font-ui)", "Inter", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
       },
       letterSpacing: { brand: "0.32em" },
       /** Content width for every section and the navbar/footer. */

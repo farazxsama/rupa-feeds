@@ -258,9 +258,17 @@ export const repeater = (
 export const link = (key: string, label: string, o: { required?: boolean; help?: string } = {}): GroupField =>
   group(key, label, [text("label", "Button text", { required: o.required, max: 60 }), url("href", "Link", { required: o.required })], { help: o.help });
 
-/** Standard page SEO block. */
-export const seo = () =>
-  group("seo", "Search engines (SEO)", [
-    text("title", "Page title", { required: true, max: 70, help: "Shown in the browser tab and Google results. Keep under ~60 characters." }),
-    textarea("description", "Meta description", { max: 300, rows: 2, help: "One or two sentences shown under the title in Google results." }),
+const keywordsField = () =>
+  textarea("keywords", "Meta keywords", {
+    max: 500,
+    rows: 2,
+    help: "Comma-separated, e.g. fish feed, floating feed, aquaculture feed West Bengal. Leave empty to use the site-wide keywords.",
+  });
+
+/** Standard page SEO block: meta title, description and keywords. */
+export const seo = (o: { required?: boolean; label?: string } = {}) =>
+  group("seo", o.label ?? "Search engines (SEO)", [
+    text("title", "Meta title", { required: o.required ?? true, max: 70, help: "Shown in the browser tab and Google results. Keep under ~60 characters." }),
+    textarea("description", "Meta description", { max: 300, rows: 2, help: "One or two sentences shown under the title in Google results (about 150 characters)." }),
+    keywordsField(),
   ]);

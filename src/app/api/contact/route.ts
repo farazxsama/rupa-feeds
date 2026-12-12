@@ -16,22 +16,21 @@ export async function POST(req: Request) {
     // Honeypot: real visitors never fill the hidden "website" field.
     if (str(body.website, 200)) return ok({ received: true });
 
+    // Only name and phone are required; email and message are optional.
     const v = {
-      firstName: str(body.firstName, 80),
-      lastName: str(body.lastName, 80),
+      firstName: str(body.name, 80) || str(body.firstName, 80),
+      lastName: "",
       email: str(body.email, 254).toLowerCase(),
       phone: str(body.phone, 30),
       subject: str(body.subject, 120),
       message: str(body.message, 5000),
     };
     const fields: Record<string, string> = {};
-    if (!v.firstName) fields.firstName = "Please enter your first name.";
-    if (!v.lastName) fields.lastName = "Please enter your last name.";
-    if (!EMAIL_RE.test(v.email)) fields.email = "Please enter a valid email address.";
+    if (!v.firstName) fields.name = "Please enter your name.";
     const digits = v.phone.replace(/\D/g, "");
-    if (/[^\d\s+()-]/.test(v.phone) || digits.length < 10 || digits.length > 13) fields.phone = "Please enter a valid phone number (10 digits).";
-    if (!v.subject) fields.subject = "Please choose a subject.";
-    if (v.message.length < 10) fields.message = "Please add a little more detail (at least 10 characters).";
+    if (!v.phone) fields.phone = "Please enter your phone number.";
+    else if (/[^\d\s+()-]/.test(v.phone) || digits.length < 10 || digits.length > 13) fields.phone = "Please enter a valid phone number (10 digits).";
+    if (v.email && !EMAIL_RE.test(v.email)) fields.email = "Please enter a valid email address, or leave it empty.";
     if (Object.keys(fields).length) return fail(422, "VALIDATION", "Please correct the highlighted fields and try again.", fields);
 
     if (!isDbConfigured()) {

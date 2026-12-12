@@ -7,10 +7,12 @@ import { AlertTriangle, Info, Loader2, X, XCircle } from "lucide-react";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-pond-700 text-white hover:bg-pond-800 focus-visible:ring-pond-500 disabled:bg-pond-700/50",
-  secondary: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 focus-visible:ring-pond-500 disabled:text-slate-400",
-  danger: "bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500 disabled:bg-red-600/50",
-  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-pond-500 disabled:text-slate-300",
+  primary:
+    "bg-pond-700 text-white shadow-[0_1px_2px_rgba(5,4,170,0.3),inset_0_1px_0_rgba(255,255,255,0.14)] hover:bg-pond-800 focus-visible:ring-pond-500/40 disabled:bg-pond-700/45 disabled:shadow-none",
+  secondary:
+    "bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:ring-slate-300 focus-visible:ring-pond-500/40 disabled:text-slate-400",
+  danger: "bg-red-600 text-white shadow-[0_1px_2px_rgba(220,38,38,0.3)] hover:bg-red-700 focus-visible:ring-red-500/40 disabled:bg-red-600/45",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-pond-500/40 disabled:text-slate-300",
 };
 
 export function Button({
@@ -28,8 +30,8 @@ export function Button({
       type="button"
       {...rest}
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed ${
-        size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-4 py-2 text-sm"
+      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:active:scale-100 ${
+        size === "sm" ? "rounded-lg px-2.5 py-1.5 text-xs" : "rounded-xl px-4 py-2.5 text-[13.5px]"
       } ${VARIANT[variant]} ${className}`}
     >
       {loading ? <Loader2 size={size === "sm" ? 14 : 16} className="animate-spin" aria-hidden="true" /> : icon}
@@ -39,15 +41,20 @@ export function Button({
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}>{children}</div>;
+  return (
+    <div className={`rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/70 ${className}`}>
+      {children}
+    </div>
+  );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-semibold text-slate-900">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p>}
+        {eyebrow && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-600">{eyebrow}</p>}
+        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] text-slate-900">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -63,7 +70,7 @@ const NOTICE = {
 export function Notice({ tone = "info", title, children, action }: { tone?: keyof typeof NOTICE; title: string; children?: ReactNode; action?: ReactNode }) {
   const { cls, Icon } = NOTICE[tone];
   return (
-    <div role={tone === "error" ? "alert" : undefined} className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start ${cls}`}>
+    <div role={tone === "error" ? "alert" : undefined} className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-start ${cls}`}>
       <Icon size={18} className="mt-0.5 flex-none" aria-hidden="true" />
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-semibold">{title}</p>
@@ -107,7 +114,7 @@ export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" |
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+    <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-14 text-center">
       {icon && <div className="mb-3 text-slate-400">{icon}</div>}
       <p className="font-semibold text-slate-800">{title}</p>
       {children && <div className="mt-1 max-w-md text-sm text-slate-600">{children}</div>}
@@ -147,12 +154,12 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
-      className={`w-[calc(100vw-2rem)] ${width} rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm`}
+      className={`w-[calc(100vw-2rem)] ${width} rounded-3xl p-0 font-ui shadow-[0_30px_80px_-20px_rgba(2,2,63,0.45)] backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-            <h2 className="font-display text-lg font-semibold text-slate-900">{title}</h2>
+            <h2 className="font-display text-lg font-bold tracking-[-0.01em] text-slate-900">{title}</h2>
             <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close">
               <X size={18} />
             </button>
@@ -206,8 +213,8 @@ export function ConfirmDialog({
 }
 
 export const inputCls = (invalid?: boolean) =>
-  `block w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
-    invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500/30" : "border-slate-300 focus:border-pond-500 focus:ring-pond-500/25"
+  `block w-full rounded-xl border bg-white px-3.5 py-2.5 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow placeholder:text-slate-400 focus:outline-none focus:ring-4 disabled:bg-slate-50 disabled:text-slate-500 ${
+    invalid ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-pond-500 focus:ring-pond-500/10"
   }`;
 
 export function formatDate(iso: string | null | undefined) {

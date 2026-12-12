@@ -15,16 +15,23 @@
 
 SET NAMES utf8mb4;
 
--- Admin users --------------------------------------------------------
+-- Users (dashboard + billing) -----------------------------------------
+--   role  super_admin: website content + billing for every branch + users
+--         staff:       billing counter for one branch (branch_id)
 CREATE TABLE IF NOT EXISTS `admin_users` (
   `id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `username`      VARCHAR(64)  NOT NULL,
   `password_hash` VARCHAR(100) NOT NULL,
+  `full_name`     VARCHAR(100) NOT NULL DEFAULT '',
+  `role`          VARCHAR(20)  NOT NULL DEFAULT 'super_admin',
+  `branch_id`     INT UNSIGNED NULL,
+  `is_active`     TINYINT(1)   NOT NULL DEFAULT 1,
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `last_login_at` DATETIME     NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_admin_users_username` (`username`)
+  UNIQUE KEY `uq_admin_users_username` (`username`),
+  KEY `idx_admin_users_branch` (`branch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Page documents (settings, home, about, contact, …) ------------------
@@ -129,7 +136,7 @@ CREATE TABLE IF NOT EXISTS `contact_inquiries` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `first_name` VARCHAR(80)  NOT NULL,
   `last_name`  VARCHAR(80)  NOT NULL DEFAULT '',
-  `email`      VARCHAR(254) NOT NULL,
+  `email`      VARCHAR(254) NOT NULL DEFAULT '',
   `phone`      VARCHAR(30)  NOT NULL DEFAULT '',
   `subject`    VARCHAR(120) NOT NULL DEFAULT '',
   `message`    TEXT         NOT NULL,
@@ -152,4 +159,81 @@ CREATE TABLE IF NOT EXISTS `media` (
   `created_at`    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_media_filename` (`filename`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- =====================================================================
+-- Billing (branch counters)
+-- Branches are the rows of the `branches` table above (Admin → Lists →
+-- Branches). A branch that has bills cannot be deleted.
+-- =====================================================================
+
+-- One row per customer, identified by phone number (digits only).
+CREATE TABLE IF NOT EXISTS `customers` (
+  `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name`       VARCHAR(120) NOT NULL,
+  `phone`      VARCHAR(20)  NOT NULL,
+  `village`    VARCHAR(160) NOT NULL DEFAULT '',
+  `notes`      VARCHAR(500) NOT NULL DEFAULT '',
+  `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_customers_phone` (`phone`),
+  KEY `idx_customers_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A bill. Customer name/phone are copied so old bills stay as printed.
+CREATE TABLE IF NOT EXISTS `sales` (
+  `id`              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `bill_no`         VARCHAR(32)   NOT NULL,
+  `branch_id`       INT UNSIGNED  NOT NULL,
+  `customer_id`     INT UNSIGNED  NOT NULL,
+  `customer_name`   VARCHAR(120)  NOT NULL,
+  `customer_phone`  VARCHAR(20)   NOT NULL,
+  `customer_village` VARCHAR(160) NOT NULL DEFAULT '',
+  `sale_date`       DATE          NOT NULL,
+  `total_bags`      INT UNSIGNED  NOT NULL DEFAULT 0,
+  `subtotal`        DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `discount`        DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `total`           DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `amount_paid`     DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `payment_mode`    VARCHAR(20)   NOT NULL,
+  `payment_ref`     VARCHAR(64)   NOT NULL DEFAULT '',
+  `vehicle_no`      VARCHAR(20)   NOT NULL DEFAULT '',
+  `notes`           VARCHAR(500)  NOT NULL DEFAULT '',
+  `created_by`      INT UNSIGNED  NULL,
+  `created_by_name` VARCHAR(100)  NOT NULL DEFAULT '',
+  `updated_by_name` VARCHAR(100)  NOT NULL DEFAULT '',
+  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sales_bill_no` (`bill_no`),
+  KEY `idx_sales_branch_date` (`branch_id`, `sale_date`),
+  KEY `idx_sales_customer` (`customer_id`, `sale_date`),
+  KEY `idx_sales_date` (`sale_date`),
+  CONSTRAINT `fk_sales_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_sales_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Lines of a bill (feed, number of bags, rate).
+CREATE TABLE IF NOT EXISTS `sale_items` (
+  `id`           INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `sale_id`      INT UNSIGNED  NOT NULL,
+  `product_name` VARCHAR(120)  NOT NULL,
+  `bag_size_kg`  DECIMAL(7,2)  NULL,
+  `bags`         INT UNSIGNED  NOT NULL,
+  `rate`         DECIMAL(10,2) NOT NULL DEFAULT 0,
+  `amount`       DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `sort_order`   INT           NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_sale_items_sale` (`sale_id`, `sort_order`),
+  KEY `idx_sale_items_product` (`product_name`),
+  CONSTRAINT `fk_sale_items_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Running bill number per branch and year (RF<branch>-<year>-00001).
+CREATE TABLE IF NOT EXISTS `bill_counters` (
+  `branch_id` INT UNSIGNED NOT NULL,
+  `year`      SMALLINT     NOT NULL,
+  `last_no`   INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`branch_id`, `year`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -3,25 +3,22 @@
 import { useRef, useState, type FormEvent } from "react";
 import type { ContactContent } from "@/content/types";
 
-type Field = "firstName" | "lastName" | "email" | "phone" | "subject" | "message";
+/** Only name and phone are required; email and message are optional. */
+type Field = "name" | "phone" | "email" | "message";
 type Values = Record<Field, string>;
 type Errors = Partial<Record<Field, string>>;
 
-const EMPTY: Values = { firstName: "", lastName: "", email: "", phone: "", subject: "", message: "" };
-const ORDER: Field[] = ["firstName", "lastName", "email", "phone", "subject", "message"];
+const EMPTY: Values = { name: "", phone: "", email: "", message: "" };
+const ORDER: Field[] = ["name", "phone", "email", "message"];
+const REQUIRED: Field[] = ["name", "phone"];
 
 function validate(v: Values): Errors {
   const e: Errors = {};
-  if (!v.firstName.trim()) e.firstName = "Please enter your first name.";
-  if (!v.lastName.trim()) e.lastName = "Please enter your last name.";
-  if (!v.email.trim()) e.email = "Please enter your email address.";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = "Please enter a valid email address.";
+  if (!v.name.trim()) e.name = "Please enter your name.";
   const digits = v.phone.replace(/\D/g, "");
   if (!v.phone.trim()) e.phone = "Please enter your phone number.";
   else if (/[^\d\s+()-]/.test(v.phone) || digits.length < 10 || digits.length > 13) e.phone = "Please enter a valid phone number (10 digits).";
-  if (!v.subject) e.subject = "Please choose a subject.";
-  if (!v.message.trim()) e.message = "Please write your message.";
-  else if (v.message.trim().length < 10) e.message = "Please add a little more detail (at least 10 characters).";
+  if (v.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) e.email = "Please enter a valid email address, or leave it empty.";
   return e;
 }
 
@@ -51,7 +48,6 @@ async function submitContact(values: Values, website: string): Promise<void> {
   throw new SubmitError(body?.error?.message ?? "", body?.error?.fields ?? {});
 }
 
-
 const inputCls =
   "mt-2 block w-full rounded-xl border bg-white px-4 py-3 text-[15px] text-ink placeholder:text-ink/40 transition-colors focus:outline-none focus:ring-2 focus:ring-pond-500/40";
 
@@ -69,15 +65,19 @@ export function ContactForm({ form }: { form: ContactContent["form"] }) {
     if (status === "success" || status === "error") setStatus("idle");
   };
 
+  const focusFirst = (errs: Errors) => {
+    const bad = ORDER.find((f) => errs[f]);
+    if (bad) formRef.current?.querySelector<HTMLElement>(`[name="${bad}"]`)?.focus();
+  };
+
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     if (status === "sending") return;
     const found = validate(values);
     setErrors(found);
-    const firstBad = ORDER.find((f) => found[f]);
-    if (firstBad) {
+    if (Object.keys(found).length) {
       setStatus("idle");
-      formRef.current?.querySelector<HTMLElement>(`[name="${firstBad}"]`)?.focus();
+      focusFirst(found);
       return;
     }
     setStatus("sending");
@@ -90,8 +90,7 @@ export function ContactForm({ form }: { form: ContactContent["form"] }) {
       if (Object.keys(err.fields).length) {
         setErrors(err.fields);
         setStatus("idle");
-        const bad = ORDER.find((f) => err.fields[f]);
-        if (bad) formRef.current?.querySelector<HTMLElement>(`[name="${bad}"]`)?.focus();
+        focusFirst(err.fields);
         return;
       }
       setServerMessage(err.message);
@@ -104,12 +103,16 @@ export function ContactForm({ form }: { form: ContactContent["form"] }) {
     name,
     value: values[name],
     "aria-invalid": errors[name] ? true : undefined,
+    "aria-required": REQUIRED.includes(name) ? true : undefined,
     "aria-describedby": errors[name] ? `contact-${name}-error` : undefined,
     className: `${inputCls} ${errors[name] ? "border-red-500" : "border-ink/15 hover:border-pond-500/60 focus:border-pond-500"}`,
   });
   const label = (name: Field, text: string) => (
-    <label htmlFor={`contact-${name}`} className="text-sm font-semibold text-ink">
-      {text} <span className="text-red-600" aria-hidden="true">*</span>
+    <label htmlFor={`contact-${name}`} className="flex items-baseline justify-between text-sm font-semibold text-ink">
+      <span>
+        {text} {REQUIRED.includes(name) && <span className="text-red-600" aria-hidden="true">*</span>}
+      </span>
+      {!REQUIRED.includes(name) && <span className="text-xs font-medium text-ink/45">Optional</span>}
     </label>
   );
   const error = (name: Field) =>
@@ -123,40 +126,23 @@ export function ContactForm({ form }: { form: ContactContent["form"] }) {
     <form ref={formRef} onSubmit={onSubmit} noValidate aria-labelledby="contact-form-title" className="relative">
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          {label("firstName", "First Name")}
-          <input {...field("firstName")} type="text" autoComplete="given-name" onChange={(e) => set("firstName", e.target.value)} />
-          {error("firstName")}
+          {label("name", "Name")}
+          <input {...field("name")} type="text" autoComplete="name" onChange={(e) => set("name", e.target.value)} />
+          {error("name")}
         </div>
         <div>
-          {label("lastName", "Last Name")}
-          <input {...field("lastName")} type="text" autoComplete="family-name" onChange={(e) => set("lastName", e.target.value)} />
-          {error("lastName")}
-        </div>
-        <div>
-          {label("email", "Email")}
-          <input {...field("email")} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" onChange={(e) => set("email", e.target.value)} />
-          {error("email")}
-        </div>
-        <div>
-          {label("phone", "Phone")}
+          {label("phone", "Phone Number")}
           <input {...field("phone")} type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile number" onChange={(e) => set("phone", e.target.value)} />
           {error("phone")}
         </div>
         <div className="sm:col-span-2">
-          {label("subject", "Subject")}
-          <select {...field("subject")} onChange={(e) => set("subject", e.target.value)}>
-            <option value="">Choose a subject</option>
-            {form.subjects.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-          {error("subject")}
+          {label("email", "Email")}
+          <input {...field("email")} type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" onChange={(e) => set("email", e.target.value)} />
+          {error("email")}
         </div>
         <div className="sm:col-span-2">
           {label("message", "Message")}
-          <textarea {...field("message")} rows={5} onChange={(e) => set("message", e.target.value)} />
+          <textarea {...field("message")} rows={4} placeholder="How can we help? (feed, quantity, location…)" onChange={(e) => set("message", e.target.value)} />
           {error("message")}
         </div>
       </div>
@@ -172,7 +158,7 @@ export function ContactForm({ form }: { form: ContactContent["form"] }) {
           {status === "sending" ? "Sending…" : "Send Message"}
         </button>
         <p className="text-sm text-ink/55">
-          <span className="text-red-600" aria-hidden="true">*</span> All fields are required.
+          <span className="text-red-600" aria-hidden="true">*</span> Name and phone number are required.
         </p>
       </div>
 

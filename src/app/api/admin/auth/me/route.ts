@@ -1,11 +1,10 @@
-import { ok, handleError, requireAdmin } from "@/lib/api";
+import { ok, handleError, requireUser } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const s = await requireAdmin();
-    return ok({ id: Number(s.sub), username: s.username });
+    return ok(await requireUser());
   } catch (e) {
     return handleError(e, "auth/me");
   }

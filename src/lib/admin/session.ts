@@ -1,6 +1,6 @@
 import "server-only";
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, SESSION_MAX_AGE, getSecret, signSession } from "../authToken";
+import { SESSION_COOKIE, SESSION_MAX_AGE, getSecret, signSession, type Role } from "../authToken";
 import { ApiError } from "../api";
 
 export function assertAuthConfigured() {
@@ -9,8 +9,8 @@ export function assertAuthConfigured() {
   }
 }
 
-export async function attachSession(res: NextResponse, user: { id: number; username: string }) {
-  const token = await signSession({ sub: String(user.id), username: user.username });
+export async function attachSession(res: NextResponse, user: { id: number; username: string; role: Role }) {
+  const token = await signSession({ sub: String(user.id), username: user.username, role: user.role });
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

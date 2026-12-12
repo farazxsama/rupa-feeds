@@ -1,0 +1,797 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { CheckCircle2, History, Phone, Plus, Printer, ReceiptText, Repeat2, Trash2, UserCheck, UserPlus, X } from "lucide-react";
+import { AdminApiError, api, errorMessage } from "@/components/admin/api";
+import { useToast } from "@/components/admin/Toast";
+import { Badge, Button, Card, Modal, Notice, PageHeader } from "@/components/admin/ui";
+import { SelectInput, TextInput } from "@/components/dashboard/inputs";
+import { invalidateBillingMeta, useBillingMeta } from "./useBillingMeta";
+import {
+  MAX_ITEMS,
+  PAYMENT_MODES,
+  computeTotals,
+  formatDay,
+  formatMoney,
+  formatNumber,
+  formatPhone,
+  normalizePhone,
+  toPaise,
+  type CustomerSummary,
+  type Sale,
+} from "@/lib/billing/shared";
+
+type Row = { key: number; productName: string; bagSizeKg: string; bags: string; rate: string };
+type CustomerState = { id: number | null; name: string; phone: string; village: string };
+
+let keySeq = 1;
+const blankRow = (): Row => ({ key: keySeq++, productName: "", bagSizeKg: "", bags: "", rate: "" });
+const EMPTY_CUSTOMER: CustomerState = { id: null, name: "", phone: "", village: "" };
+
+/**
+ * The counter screen. New bill by default; `editId` edits an existing bill;
+ * `customerId` preselects a customer; `repeatSaleId` copies an old bill's lines.
+ */
+export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?: number; customerId?: number; repeatSaleId?: number }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { meta, error: metaError, reload } = useBillingMeta();
+  const isSuper = meta?.user.role === "super_admin";
+
+  const [loading, setLoading] = useState(!!(editId || customerId || repeatSaleId));
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [original, setOriginal] = useState<Sale | null>(null);
+
+  const [branchId, setBranchId] = useState("");
+  const [customer, setCustomer] = useState<CustomerState>(EMPTY_CUSTOMER);
+  const [profile, setProfile] = useState<{ customer: CustomerSummary; sales: Sale[] } | null>(null);
+  const [rows, setRows] = useState<Row[]>([blankRow()]);
+  const [discount, setDiscount] = useState("");
+  const [mode, setMode] = useState<string>("cash");
+  const [paid, setPaid] = useState("");
+  const [paidTouched, setPaidTouched] = useState(false);
+  const [paymentRef, setPaymentRef] = useState("");
+  const [vehicleNo, setVehicleNo] = useState("");
+  const [notes, setNotes] = useState("");
+  const [saleDate, setSaleDate] = useState("");
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<Sale | null>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+
+  /* ---------- defaults once meta arrives ---------- */
+  useEffect(() => {
+    if (!meta) return;
+    setSaleDate((d) => d || meta.today);
+    setBranchId((b) => b || (meta.user.branchId ? String(meta.user.branchId) : meta.branches.length === 1 ? String(meta.branches[0].id) : ""));
+  }, [meta]);
+
+  /* ---------- customer profile (history) ---------- */
+  const loadProfile = useCallback(async (id: number) => {
+    try {
+      const p = await api<{ customer: CustomerSummary; sales: Sale[] }>(`/api/billing/customers/${id}`);
+      setProfile(p);
+      return p;
+    } catch (e) {
+      toast.error("Couldn't load purchase history", errorMessage(e));
+      return null;
+    }
+  }, [toast]);
+
+  const pickCustomer = useCallback(
+    (c: { id: number; name: string; phone: string; village: string }) => {
+      setCustomer({ id: c.id, name: c.name, phone: c.phone, village: c.village });
+      setErrors((e) => ({ ...e, "customer.name": "", "customer.phone": "" }));
+      void loadProfile(c.id);
+    },
+    [loadProfile]
+  );
+
+  const fillFromSale = (s: Sale, withPayment: boolean) => {
+    setRows(s.items.map((i) => ({ key: keySeq++, productName: i.productName, bagSizeKg: i.bagSizeKg === null ? "" : String(i.bagSizeKg), bags: String(i.bags), rate: String(i.rate) })));
+    if (withPayment) {
+      setDiscount(s.discount ? String(s.discount) : "");
+      setMode(s.paymentMode);
+      setPaid(String(s.amountPaid));
+      setPaidTouched(true);
+      setPaymentRef(s.paymentRef);
+      setVehicleNo(s.vehicleNo);
+      setNotes(s.notes);
+      setSaleDate(s.saleDate);
+      setBranchId(String(s.branchId));
+    }
+  };
+
+  /* ---------- initial load for edit / repeat / preselected customer ---------- */
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        if (editId) {
+          const s = await api<Sale>(`/api/billing/sales/${editId}`);
+          if (!alive) return;
+          setOriginal(s);
+          setCustomer({ id: s.customerId, name: s.customerName, phone: s.customerPhone, village: s.customerVillage });
+          fillFromSale(s, true);
+          void loadProfile(s.customerId);
+        } else if (repeatSaleId) {
+          const s = await api<Sale>(`/api/billing/sales/${repeatSaleId}`);
+          if (!alive) return;
+          setCustomer({ id: s.customerId, name: s.customerName, phone: s.customerPhone, village: s.customerVillage });
+          fillFromSale(s, false);
+          void loadProfile(s.customerId);
+        } else if (customerId) {
+          const p = await loadProfile(customerId);
+          if (alive && p) setCustomer({ id: p.customer.id, name: p.customer.name, phone: p.customer.phone, village: p.customer.village });
+        }
+      } catch (e) {
+        if (alive) setLoadError(errorMessage(e));
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, repeatSaleId, customerId]);
+
+  /* ---------- totals ---------- */
+  const totals = useMemo(() => computeTotals(rows, discount), [rows, discount]);
+  const paidValue = paidTouched ? (toPaise(paid) ?? 0) / 100 : mode === "credit" ? 0 : totals.total;
+  const due = Math.max(0, Math.round((totals.total - paidValue) * 100) / 100);
+
+  /* ---------- rows ---------- */
+  const setRow = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const addRow = () => setRows((rs) => (rs.length >= MAX_ITEMS ? rs : [...rs, blankRow()]));
+  const removeRow = (key: number) => setRows((rs) => (rs.length === 1 ? [blankRow()] : rs.filter((r) => r.key !== key)));
+
+  /** Remembered rate: what this customer last paid for the same feed. */
+  const lastRate = (productName: string) => {
+    const name = productName.trim().toLowerCase();
+    for (const s of profile?.sales ?? []) {
+      const it = s.items.find((i) => i.productName.toLowerCase() === name);
+      if (it) return String(it.rate);
+    }
+    return "";
+  };
+
+  /* ---------- save ---------- */
+  const reset = () => {
+    setCustomer(EMPTY_CUSTOMER);
+    setProfile(null);
+    setRows([blankRow()]);
+    setDiscount("");
+    setMode("cash");
+    setPaid("");
+    setPaidTouched(false);
+    setPaymentRef("");
+    setVehicleNo("");
+    setNotes("");
+    setSaleDate(meta?.today ?? "");
+    setErrors({});
+    setFormError(null);
+    setSaved(null);
+    setTimeout(() => phoneRef.current?.focus(), 50);
+  };
+
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (saving) return;
+    const usedRows = rows.filter((r) => r.productName.trim() || r.bags || r.rate);
+    const body = {
+      branchId: branchId ? Number(branchId) : null,
+      customer: { name: customer.name, phone: customer.phone, village: customer.village },
+      saleDate,
+      items: usedRows.map((r) => ({ productName: r.productName, bagSizeKg: r.bagSizeKg || null, bags: r.bags, rate: r.rate })),
+      discount: discount || 0,
+      amountPaid: paidTouched ? paid || 0 : null,
+      paymentMode: mode,
+      paymentRef,
+      vehicleNo,
+      notes,
+    };
+    // keep field paths aligned with what the server reports (items.N refer to used rows)
+    if (usedRows.length !== rows.length) setRows(usedRows.length ? usedRows : [blankRow()]);
+    setSaving(true);
+    setErrors({});
+    setFormError(null);
+    try {
+      const sale = editId
+        ? await api<Sale>(`/api/billing/sales/${editId}`, { method: "PUT", body })
+        : await api<Sale>("/api/billing/sales", { method: "POST", body });
+      if (meta && sale.items.some((i) => !meta.products.includes(i.productName))) invalidateBillingMeta();
+      if (editId) {
+        toast.success("Bill updated", sale.billNo);
+        router.push(`/billing/sales/${sale.id}`);
+      } else {
+        setSaved(sale);
+      }
+    } catch (err) {
+      if (err instanceof AdminApiError && Object.keys(err.fields).length) {
+        setErrors(err.fields);
+        setFormError(err.message);
+      } else {
+        setFormError(errorMessage(err));
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLFormElement>) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === "Enter" || e.key.toLowerCase() === "s")) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+
+  /* ---------- render ---------- */
+  if (metaError) {
+    return (
+      <Notice tone="error" title="The billing counter couldn't load" action={<Button variant="secondary" onClick={reload}>Try again</Button>}>
+        {metaError}
+      </Notice>
+    );
+  }
+  if (loadError) {
+    return (
+      <Notice tone="error" title="Couldn't open this bill" action={<Link href="/billing/sales" className="text-sm font-semibold underline">Back to bills</Link>}>
+        {loadError}
+      </Notice>
+    );
+  }
+  if (meta && meta.branches.length === 0) {
+    return (
+      <Notice tone="warning" title="No branches yet">
+        {isSuper ? "Add your branches under Website admin → Lists → Branches (or import the built-in ones), then come back here." : "Your branch isn't set up. Please ask the super admin."}
+      </Notice>
+    );
+  }
+
+  const branchName = meta?.branches.find((b) => String(b.id) === branchId)?.name;
+  const err = (k: string) => errors[k] || undefined;
+
+  return (
+    <form onSubmit={submit} onKeyDown={onKeyDown} noValidate aria-busy={loading || !meta}>
+      <PageHeader
+        eyebrow={branchName ? `Billing · ${branchName}` : "Billing counter"}
+        title={editId ? `Edit bill ${original?.billNo ?? ""}` : "New bill"}
+        description={editId ? "Change anything and save. The bill number stays the same." : "Find the customer by phone or name, add the feed bags, take payment and save."}
+        actions={
+          editId ? (
+            <Link href={`/billing/sales/${editId}`} className="text-[13.5px] font-semibold text-slate-600 hover:text-slate-900">
+              Cancel
+            </Link>
+          ) : (
+            <Button variant="secondary" onClick={reset} icon={<X size={15} aria-hidden="true" />}>
+              Clear
+            </Button>
+          )
+        }
+      />
+
+      {formError && (
+        <div className="mb-5">
+          <Notice tone="error" title={editId ? "The bill wasn't saved" : "The bill wasn't created"}>
+            {formError}
+          </Notice>
+        </div>
+      )}
+
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-6">
+          {/* ---------------- customer ---------------- */}
+          <Card className="p-5 sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display text-[15px] font-bold text-slate-900">
+                <Phone size={16} className="text-pond-700" aria-hidden="true" /> Customer
+              </h2>
+              {customer.id ? (
+                <span className="flex items-center gap-2">
+                  <Badge tone="green">
+                    <UserCheck size={12} aria-hidden="true" /> Returning customer
+                  </Badge>
+                  <button
+                    type="button"
+                    className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-900"
+                    onClick={() => {
+                      setCustomer(EMPTY_CUSTOMER);
+                      setProfile(null);
+                      phoneRef.current?.focus();
+                    }}
+                  >
+                    Change
+                  </button>
+                </span>
+              ) : customer.phone.length >= 10 ? (
+                <Badge tone="amber">
+                  <UserPlus size={12} aria-hidden="true" /> New customer
+                </Badge>
+              ) : null}
+            </div>
+            <div className="grid gap-4 md:grid-cols-[1fr_1.2fr_1fr]">
+              <CustomerField
+                ref={phoneRef}
+                label="Phone number"
+                name="phone"
+                kind="phone"
+                inputMode="tel"
+                autoFocus={!editId}
+                prefix="+91"
+                placeholder="10-digit mobile"
+                value={customer.phone}
+                onChange={(v) => {
+                  setCustomer((c) => (c.id && normalizePhone(v) !== c.phone ? { ...EMPTY_CUSTOMER, phone: v } : { ...c, phone: v }));
+                  if (customer.id) setProfile(null);
+                }}
+                onPick={pickCustomer}
+                active={!customer.id}
+                error={err("customer.phone")}
+              />
+              <CustomerField
+                label="Customer name"
+                name="name"
+                kind="name"
+                placeholder="Search or type a new name"
+                value={customer.name}
+                onChange={(v) => setCustomer((c) => ({ ...c, name: v }))}
+                onPick={pickCustomer}
+                active={!customer.id}
+                error={err("customer.name")}
+              />
+              <TextInput label="Village / area" optional name="village" value={customer.village} onChange={(v) => setCustomer((c) => ({ ...c, village: v }))} maxLength={160} />
+            </div>
+
+            {profile && customer.id === profile.customer.id && <PurchaseHistory profile={profile} onRepeat={(s) => fillFromSale(s, false)} editingId={editId} />}
+          </Card>
+
+          {/* ---------------- items ---------------- */}
+          <Card className="p-5 sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display text-[15px] font-bold text-slate-900">
+                <ReceiptText size={16} className="text-pond-700" aria-hidden="true" /> Feed bags
+              </h2>
+              {err("items") && <span className="text-[12.5px] font-medium text-red-600">{err("items")}</span>}
+            </div>
+
+            <div className="hidden grid-cols-[minmax(0,1fr)_72px_76px_108px_108px_36px] gap-3 px-1 pb-2 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-400 md:grid">
+              <span>Feed</span>
+              <span>Kg/bag</span>
+              <span>Bags</span>
+              <span>Rate / bag</span>
+              <span className="text-right">Amount</span>
+              <span />
+            </div>
+            <datalist id="billing-products">
+              {meta?.products.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <ul className="space-y-3">
+              {rows.map((r, i) => {
+                const amount = (Number(r.bags) > 0 ? Number(r.bags) : 0) * ((toPaise(r.rate) ?? 0) / 100);
+                return (
+                  <li key={r.key} className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50/70 p-3 ring-1 ring-slate-100 md:grid-cols-[minmax(0,1fr)_72px_76px_108px_108px_36px] md:items-start md:bg-transparent md:p-0 md:ring-0">
+                    <CellInput
+                      className="col-span-2 md:col-span-1"
+                      label="Feed"
+                      list="billing-products"
+                      placeholder="Choose or type a feed"
+                      value={r.productName}
+                      onChange={(v) => setRow(r.key, { productName: v })}
+                      onBlur={() => !r.rate && r.productName && setRow(r.key, { rate: lastRate(r.productName) })}
+                      error={err(`items.${i}.productName`)}
+                    />
+                    <CellInput label="Bag (kg)" inputMode="decimal" placeholder="—" value={r.bagSizeKg} onChange={(v) => setRow(r.key, { bagSizeKg: v })} error={err(`items.${i}.bagSizeKg`)} />
+                    <CellInput label="Bags" inputMode="numeric" placeholder="0" value={r.bags} onChange={(v) => setRow(r.key, { bags: v.replace(/[^\d]/g, "") })} error={err(`items.${i}.bags`)} />
+                    <CellInput label="Rate / bag" inputMode="decimal" prefix="₹" placeholder="0" value={r.rate} onChange={(v) => setRow(r.key, { rate: v.replace(/[^\d.]/g, "") })} error={err(`items.${i}.rate`)} />
+                    <div className="flex items-center justify-between gap-2 md:block">
+                      <span className="text-[12px] font-semibold text-slate-500 md:hidden">Amount</span>
+                      <p className="py-2.5 text-right text-[15px] font-semibold tabular-nums text-slate-900">{formatMoney(amount)}</p>
+                    </div>
+                    <div className="flex justify-end md:block">
+                      <button type="button" onClick={() => removeRow(r.key)} className="rounded-lg p-2.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600" aria-label={`Remove line ${i + 1}`}>
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              onClick={addRow}
+              disabled={rows.length >= MAX_ITEMS}
+              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-dashed border-pond-300 px-4 py-2.5 text-[13.5px] font-semibold text-pond-700 transition-colors hover:border-pond-500 hover:bg-pond-100/50 disabled:opacity-40"
+            >
+              <Plus size={16} aria-hidden="true" /> Add another feed
+            </button>
+          </Card>
+
+          {/* ---------------- more ---------------- */}
+          <Card className="p-5 sm:p-6">
+            <h2 className="mb-4 font-display text-[15px] font-bold text-slate-900">Other details</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <TextInput label="Bill date" type="date" name="saleDate" max={meta?.today} value={saleDate} onChange={setSaleDate} error={err("saleDate")} />
+              {isSuper ? (
+                <SelectInput label="Branch" name="branchId" value={branchId} onChange={setBranchId} error={err("branchId")}>
+                  <option value="">Choose a branch…</option>
+                  {meta?.branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </SelectInput>
+              ) : (
+                <TextInput label="Branch" name="branch" value={branchName ?? ""} onChange={() => {}} disabled />
+              )}
+              <TextInput label="Vehicle number" optional name="vehicleNo" placeholder="e.g. WB 23 A 1234" value={vehicleNo} onChange={setVehicleNo} maxLength={20} error={err("vehicleNo")} />
+              <label className="block sm:col-span-2 lg:col-span-3">
+                <span className="mb-1.5 flex items-baseline justify-between text-[13px] font-semibold text-slate-700">
+                  Notes <span className="text-[11.5px] font-medium text-slate-400">Optional</span>
+                </span>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Anything to remember about this sale (printed on the bill)"
+                  className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-[14px] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-400 hover:border-slate-300 focus:border-pond-500 focus:outline-none focus:ring-4 focus:ring-pond-500/10"
+                />
+              </label>
+            </div>
+          </Card>
+        </div>
+
+        {/* ---------------- summary / payment ---------------- */}
+        <div className="xl:sticky xl:top-24">
+          <Card className="overflow-hidden">
+            <div className="bg-[linear-gradient(160deg,#05058c_0%,#030360_100%)] px-6 py-5 text-white">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-300">Bill total</p>
+              <p className="mt-1 font-display text-[34px] font-bold leading-none tabular-nums">{formatMoney(totals.total)}</p>
+              <p className="mt-2 text-[13px] text-white/65">
+                {formatNumber(totals.bags)} bag{totals.bags === 1 ? "" : "s"} · {rows.filter((r) => r.productName.trim()).length} feed line(s)
+              </p>
+            </div>
+            <div className="space-y-4 p-6">
+              <dl className="space-y-2 text-[14px]">
+                <div className="flex justify-between text-slate-600">
+                  <dt>Subtotal</dt>
+                  <dd className="tabular-nums">{formatMoney(totals.subtotal)}</dd>
+                </div>
+              </dl>
+              <TextInput label="Discount" optional name="discount" inputMode="decimal" prefix="₹" placeholder="0" value={discount} onChange={(v) => setDiscount(v.replace(/[^\d.]/g, ""))} error={err("discount")} />
+
+              <fieldset>
+                <legend className="mb-2 text-[13px] font-semibold text-slate-700">Payment mode</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {PAYMENT_MODES.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      aria-pressed={mode === m.value}
+                      onClick={() => {
+                        setMode(m.value);
+                        if (!paidTouched) setPaid("");
+                      }}
+                      className={`rounded-xl px-3 py-2.5 text-[13px] font-semibold ring-1 ring-inset transition-all ${
+                        m.value === "credit" ? "col-span-2" : ""
+                      } ${mode === m.value ? "bg-pond-700 text-white shadow-[0_1px_2px_rgba(5,4,170,0.3)] ring-pond-700" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50"}`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                {err("paymentMode") && <p className="mt-1.5 text-[12.5px] font-medium text-red-600">{err("paymentMode")}</p>}
+              </fieldset>
+
+              {mode !== "cash" && mode !== "credit" && (
+                <TextInput label={mode === "upi" ? "UPI transaction ID" : "Reference number"} optional name="paymentRef" value={paymentRef} onChange={setPaymentRef} maxLength={64} />
+              )}
+
+              <TextInput
+                label="Amount received now"
+                name="amountPaid"
+                inputMode="decimal"
+                prefix="₹"
+                value={paidTouched ? paid : String(paidValue)}
+                onChange={(v) => {
+                  setPaidTouched(true);
+                  setPaid(v.replace(/[^\d.]/g, ""));
+                }}
+                error={err("amountPaid")}
+                hint={paidTouched ? (
+                  <button type="button" className="font-semibold text-pond-700 hover:underline" onClick={() => { setPaidTouched(false); setPaid(""); }}>
+                    Reset to {mode === "credit" ? "₹0" : "full amount"}
+                  </button>
+                ) : undefined}
+              />
+
+              <div className={`flex items-center justify-between rounded-xl px-4 py-3 ${due > 0 ? "bg-amber-50 text-amber-900 ring-1 ring-amber-200" : "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"}`}>
+                <span className="text-[13px] font-semibold">{due > 0 ? "Balance due" : "Fully paid"}</span>
+                <span className="font-display text-lg font-bold tabular-nums">{formatMoney(due)}</span>
+              </div>
+
+              <Button type="submit" loading={saving} disabled={!meta || loading} className="w-full !py-3.5 !text-[15px]" icon={<CheckCircle2 size={18} aria-hidden="true" />}>
+                {editId ? "Save changes" : "Save bill"}
+              </Button>
+              <p className="text-center text-[12px] text-slate-400">
+                Shortcut: <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px]">Ctrl</kbd> + <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px]">Enter</kbd>
+              </p>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <Modal
+        open={!!saved}
+        onClose={reset}
+        title="Bill saved"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => saved && router.push(`/billing/sales/${saved.id}`)}>
+              View bill
+            </Button>
+            <Button variant="secondary" icon={<Printer size={16} aria-hidden="true" />} onClick={() => saved && router.push(`/billing/sales/${saved.id}?print=1`)}>
+              Print
+            </Button>
+            <Button autoFocus icon={<Plus size={16} aria-hidden="true" />} onClick={reset}>
+              New bill
+            </Button>
+          </>
+        }
+      >
+        {saved && (
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 size={26} aria-hidden="true" />
+            </span>
+            <div className="text-[14px] text-slate-600">
+              <p className="font-display text-xl font-bold text-slate-900">{saved.billNo}</p>
+              <p className="mt-1">
+                {saved.customerName} · {formatPhone(saved.customerPhone)} · {formatNumber(saved.totalBags)} bags
+              </p>
+              <p className="mt-3 text-[15px]">
+                Total <strong className="text-slate-900">{formatMoney(saved.total)}</strong>
+                {saved.due > 0 ? (
+                  <>
+                    {" "}
+                    · Due <strong className="text-amber-700">{formatMoney(saved.due)}</strong>
+                  </>
+                ) : (
+                  " · Paid in full"
+                )}
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </form>
+  );
+}
+
+/* ====================================================================== */
+
+function CellInput({
+  label,
+  error,
+  className = "",
+  onChange,
+  prefix,
+  ...rest
+}: { label: string; error?: string; className?: string; onChange: (v: string) => void; prefix?: string } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "className" | "prefix">) {
+  return (
+    <label className={`block ${className}`}>
+      <span className="mb-1 block text-[12px] font-semibold text-slate-500 md:sr-only">{label}</span>
+      <span className="relative block">
+        {prefix && <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[14px] text-slate-400">{prefix}</span>}
+        <input
+          {...rest}
+          aria-label={label}
+          aria-invalid={error ? true : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          className={`block w-full rounded-xl border bg-white py-2.5 text-[14px] tabular-nums text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] placeholder:text-slate-300 focus:outline-none focus:ring-4 ${prefix ? "pl-7 pr-3" : "px-3"} ${
+            error ? "border-red-400 focus:border-red-500 focus:ring-red-500/15" : "border-slate-200 hover:border-slate-300 focus:border-pond-500 focus:ring-pond-500/10"
+          }`}
+        />
+      </span>
+      {error && <span className="mt-1 block text-[12px] font-medium text-red-600">{error}</span>}
+    </label>
+  );
+}
+
+/** Phone / name input with live customer suggestions. */
+const CustomerField = forwardRef<
+  HTMLInputElement,
+  {
+    label: string;
+    name: string;
+    kind: "phone" | "name";
+    value: string;
+    onChange: (v: string) => void;
+    onPick: (c: CustomerSummary) => void;
+    active: boolean;
+    error?: string;
+    placeholder?: string;
+    prefix?: string;
+    inputMode?: "tel" | "text";
+    autoFocus?: boolean;
+  }
+>(function CustomerField({ label, name, kind, value, onChange, onPick, active, error, placeholder, prefix, inputMode, autoFocus }, ref) {
+  const [results, setResults] = useState<CustomerSummary[]>([]);
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    if (!active) {
+      setResults([]);
+      return;
+    }
+    const q = value.trim();
+    const enough = kind === "phone" ? q.replace(/\D/g, "").length >= 3 : q.length >= 2;
+    if (!enough) {
+      setResults([]);
+      return;
+    }
+    const id = ++seq.current;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const r = await api<CustomerSummary[]>(`/api/billing/customers?limit=6&q=${encodeURIComponent(q)}`);
+        if (id === seq.current) {
+          setResults(r);
+          setHi(0);
+        }
+      } catch {
+        if (id === seq.current) setResults([]);
+      } finally {
+        if (id === seq.current) setSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [value, kind, active]);
+
+  const show = open && active && results.length > 0;
+  const pick = (c: CustomerSummary) => {
+    onPick(c);
+    setOpen(false);
+    setResults([]);
+  };
+
+  return (
+    <div className="relative">
+      <TextInput
+        ref={ref}
+        label={label}
+        name={name}
+        value={value}
+        placeholder={placeholder}
+        prefix={prefix}
+        inputMode={inputMode}
+        autoFocus={autoFocus}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={show}
+        aria-controls={`${name}-suggestions`}
+        aria-autocomplete="list"
+        onChange={(v) => {
+          onChange(v);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (!show) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setHi((h) => Math.min(h + 1, results.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setHi((h) => Math.max(h - 1, 0));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            pick(results[hi]);
+          } else if (e.key === "Escape") setOpen(false);
+        }}
+        error={error}
+        hint={searching ? "Searching…" : undefined}
+      />
+      {show && (
+        <ul
+          id={`${name}-suggestions`}
+          role="listbox"
+          className="absolute left-0 right-0 top-full z-20 mt-1.5 max-h-80 min-w-[300px] overflow-y-auto rounded-2xl bg-white p-1.5 shadow-[0_24px_48px_-16px_rgba(15,23,42,0.28)] ring-1 ring-slate-200"
+        >
+          <li className="px-3 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-400">Existing customers</li>
+          {results.map((c, i) => (
+            <li key={c.id} role="option" aria-selected={i === hi}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => pick(c)}
+                onMouseEnter={() => setHi(i)}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ${i === hi ? "bg-pond-100/60" : ""}`}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-semibold text-slate-900">{c.name}</span>
+                  <span className="block truncate text-[12.5px] text-slate-500">
+                    {formatPhone(c.phone)}
+                    {c.village && ` · ${c.village}`}
+                  </span>
+                </span>
+                <span className="flex-none text-right text-[12px] text-slate-500">
+                  {c.bills ? (
+                    <>
+                      {c.bills} bill{c.bills === 1 ? "" : "s"}
+                      <br />
+                      {c.lastPurchase && `Last ${formatDay(c.lastPurchase)}`}
+                    </>
+                  ) : (
+                    "New here"
+                  )}
+                  {c.due > 0 && <span className="block font-semibold text-amber-700">Due {formatMoney(c.due)}</span>}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+});
+
+/** Returning customer: totals + last bills with a "repeat" button. */
+function PurchaseHistory({ profile, onRepeat, editingId }: { profile: { customer: CustomerSummary; sales: Sale[] }; onRepeat: (s: Sale) => void; editingId?: number }) {
+  const { customer: c, sales } = profile;
+  const recent = sales.filter((s) => s.id !== editingId).slice(0, 5);
+  return (
+    <div className="mt-5 border-t border-slate-100 pt-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Bills", value: formatNumber(c.bills) },
+          { label: "Bags bought", value: formatNumber(c.bags) },
+          { label: "Total spent", value: formatMoney(c.spent) },
+          { label: "Balance due", value: formatMoney(c.due), warn: c.due > 0 },
+        ].map((s) => (
+          <div key={s.label} className={`rounded-xl px-3.5 py-3 ring-1 ${s.warn ? "bg-amber-50 ring-amber-200" : "bg-slate-50 ring-slate-100"}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{s.label}</p>
+            <p className={`mt-0.5 font-display text-[17px] font-bold tabular-nums ${s.warn ? "text-amber-800" : "text-slate-900"}`}>{s.value}</p>
+          </div>
+        ))}
+      </div>
+      {c.notes && <p className="mt-3 rounded-xl bg-gold-200/40 px-3.5 py-2.5 text-[13px] text-slate-700">📝 {c.notes}</p>}
+      <div className="mt-4">
+        <p className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-slate-500">
+          <History size={14} aria-hidden="true" /> Previous purchases
+          <Link href={`/billing/customers/${c.id}`} className="ml-auto font-semibold text-pond-700 hover:underline">
+            Full history
+          </Link>
+        </p>
+        {recent.length === 0 ? (
+          <p className="rounded-xl bg-slate-50 px-3.5 py-3 text-[13px] text-slate-500">No earlier bills at this branch.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-100">
+            {recent.map((s) => (
+              <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2.5 text-[13px]">
+                <span className="w-24 flex-none font-medium text-slate-900">{formatDay(s.saleDate)}</span>
+                <span className="min-w-0 flex-1 truncate text-slate-600">{s.items.map((i) => `${i.productName} × ${i.bags}`).join(", ")}</span>
+                <span className="tabular-nums font-semibold text-slate-900">{formatMoney(s.total)}</span>
+                {s.due > 0 && <Badge tone="amber">Due {formatMoney(s.due)}</Badge>}
+                <button type="button" onClick={() => onRepeat(s)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-pond-700 hover:bg-pond-100/60">
+                  <Repeat2 size={14} aria-hidden="true" /> Repeat
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

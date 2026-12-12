@@ -13,7 +13,7 @@ type Status = {
 };
 
 /** Sign-in, or — on a fresh database — creation of the first admin account. */
-export default function LoginForm() {
+export default function LoginForm({ variant = "admin" }: { variant?: "admin" | "billing" }) {
   const params = useSearchParams();
   const [status, setStatus] = useState<Status | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -45,9 +45,11 @@ export default function LoginForm() {
 
     setBusy(true);
     try {
-      await api(setup ? "/api/admin/auth/setup" : "/api/admin/auth/login", { method: "POST", body: v });
-      const from = params.get("from");
-      window.location.assign(from && from.startsWith("/admin") && !from.startsWith("//") ? from : "/admin");
+      const res = await api<{ role: "super_admin" | "staff"; home: string }>(setup ? "/api/admin/auth/setup" : "/api/admin/auth/login", { method: "POST", body: v });
+      const from = params.get("from") ?? "";
+      const allowed = res.role === "staff" ? from.startsWith("/billing") : from.startsWith("/admin") || from.startsWith("/billing");
+      const fallback = res.role === "super_admin" && variant === "billing" ? "/billing" : res.home;
+      window.location.assign(allowed && !from.startsWith("//") ? from : fallback);
     } catch (err) {
       if (err instanceof AdminApiError) setErrors(err.fields);
       setMessage(errorMessage(err));
@@ -56,15 +58,24 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md">
-      <div className="mb-8 flex flex-col items-center text-center">
+    <div className="w-full max-w-[420px]">
+      <div className="mb-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/img/rupa-logo.png" alt="" className="h-16 w-auto" />
-        <h1 className="mt-4 font-display text-2xl font-semibold text-slate-900">{setup ? "Create the first admin" : "Sign in to the dashboard"}</h1>
-        <p className="mt-1 text-sm text-slate-600">{setup ? "No admin account exists yet. Choose the username and password you will use." : "Rupa Feeds website content manager"}</p>
+        <img src="/img/rupa-logo.png" alt="" className="h-14 w-auto lg:hidden" />
+        <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-600 lg:mt-0">{variant === "billing" ? "Billing counter" : "Content studio"}</p>
+        <h1 className="mt-2 font-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900">
+          {setup ? "Create the super admin" : "Welcome back"}
+        </h1>
+        <p className="mt-1.5 text-[14px] text-slate-500">
+          {setup
+            ? "No account exists yet. Choose the username and password for the super admin."
+            : variant === "billing"
+              ? "Sign in with the account your super admin gave you."
+              : "Sign in to manage the website and billing."}
+        </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-3xl bg-white p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_24px_48px_-24px_rgba(15,23,42,0.18)] ring-1 ring-slate-200/70 sm:p-8">
         <div className="space-y-3">
           {params.get("expired") && !message && <Notice tone="info" title="Your session has ended">Please sign in again to continue.</Notice>}
           {statusError && <Notice tone="error" title="Can't reach the server">{statusError}</Notice>}
@@ -139,14 +150,14 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={busy || blocked || !status}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-pond-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-pond-800 disabled:cursor-not-allowed disabled:bg-pond-700/50"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-pond-700 px-4 py-3 text-[14px] font-semibold text-white shadow-[0_1px_2px_rgba(5,4,170,0.3),inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors hover:bg-pond-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pond-500/30 disabled:cursor-not-allowed disabled:bg-pond-700/50"
           >
             {busy || !status ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Lock size={16} aria-hidden="true" />}
             {setup ? "Create admin and sign in" : "Sign in"}
           </button>
         </form>
       </div>
-      <p className="mt-6 text-center text-xs text-slate-500">
+      <p className="mt-6 text-center text-[13px] text-slate-500">
         <a href="/" className="hover:text-slate-800 hover:underline">
           ← Back to the website
         </a>

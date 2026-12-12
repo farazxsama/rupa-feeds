@@ -2,7 +2,8 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { describeDbError } from "./db";
-import { SESSION_COOKIE, verifySession, type SessionPayload } from "./authToken";
+import { SESSION_COOKIE, verifySession } from "./authToken";
+import { loadSessionUser, type AppUser } from "./admin/users";
 import type { FieldErrors } from "@/content/fields";
 
 /**
@@ -54,12 +55,24 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   }
 }
 
-/** Returns the logged-in admin or throws 401. (Middleware already blocks anonymous calls; this is defence in depth.) */
-export async function requireAdmin(): Promise<SessionPayload> {
+/**
+ * Returns the signed-in, active user (re-read from the database so disabled
+ * accounts and role changes apply immediately) or throws 401.
+ */
+export async function requireUser(): Promise<AppUser> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const s = await verifySession(token);
   if (!s) throw new ApiError(401, "UNAUTHORIZED", "Your session has expired. Please sign in again.");
-  return s;
+  const user = await loadSessionUser(Number(s.sub));
+  if (!user) throw new ApiError(401, "UNAUTHORIZED", "Your account was removed or disabled. Please contact the super admin.");
+  return user;
+}
+
+/** Website content, media, messages and user management: super admins only. */
+export async function requireAdmin(): Promise<AppUser> {
+  const user = await requireUser();
+  if (user.role !== "super_admin") throw new ApiError(403, "FORBIDDEN", "Only the super admin can do this.");
+  return user;
 }
 
 export function clientIp(req: Request): string {

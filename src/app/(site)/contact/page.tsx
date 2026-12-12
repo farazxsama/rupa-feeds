@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { seoMetadata } from "@/lib/seo";
 import type { ReactNode } from "react";
 import { Clock, Mail, MapPin, Network, Phone, type LucideIcon } from "lucide-react";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { ContactForm } from "@/components/sections/ContactForm";
 import { getDoc } from "@/lib/content";
+import { PageBanner } from "@/components/ui/PageBanner";
 
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getDoc("contact");
-  return { title: seo.title, description: seo.description || undefined };
+  return seoMetadata(seo);
 }
 
 /** CONTACT — all details from admin → Contact page; submissions land in admin → Inquiries. */
@@ -43,32 +45,7 @@ export default async function ContactPage() {
 
   return (
       <main id="main" className="bg-mist">
-        {/* 1. Hero */}
-        <section
-          aria-labelledby="contact-title"
-          className="relative overflow-hidden pt-16 text-white"
-          style={{ background: "radial-gradient(120% 140% at 15% 0%, #0504aa 0%, #030378 50%, #020250 100%)" }}
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-pond-300/15 blur-3xl" />
-          <div className={`${wrap} relative pb-24 pt-16 sm:pb-28 sm:pt-20`}>
-            <nav aria-label="Breadcrumb" className="text-sm text-white/65">
-              <a href="/" className="hover:text-white">
-                Home
-              </a>
-              <span className="mx-2" aria-hidden="true">
-                /
-              </span>
-              <span aria-current="page" className="text-white">
-                Contact
-              </span>
-            </nav>
-            <p className="eyebrow mt-8 text-pond-300">{hero.eyebrow}</p>
-            <h1 id="contact-title" className="mt-4 font-display text-[2.75rem] font-semibold leading-[1.04] sm:text-6xl lg:text-7xl">
-              {hero.title}
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{hero.body}</p>
-          </div>
-        </section>
+        <PageBanner overlap id="contact-title" image={hero.image} eyebrow={hero.eyebrow} title={hero.title} body={hero.body} crumbs={[{ label: "Home", href: "/" }, { label: "Contact Us" }]} />
 
         {/* 2. Contact information */}
         <section aria-label="Contact information" className="relative -mt-10 pb-6 sm:-mt-12">

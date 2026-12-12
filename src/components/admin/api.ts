@@ -54,8 +54,9 @@ export async function api<T>(url: string, init: Omit<RequestInit, "body"> & { bo
 
   const err = json && !json.ok ? json.error : null;
   if (res.status === 401 && typeof window !== "undefined" && !url.includes("/auth/")) {
-    const from = encodeURIComponent(window.location.pathname);
-    window.location.assign(`/admin/login?from=${from}&expired=1`);
+    const path = window.location.pathname;
+    const login = path.startsWith("/billing") ? "/billing/login" : "/admin/login";
+    window.location.assign(`${login}?from=${encodeURIComponent(path)}&expired=1`);
   }
   throw new AdminApiError(res.status, err?.code ?? "HTTP_" + res.status, err?.message || FALLBACK[res.status] || `Request failed (${res.status}).`, err?.fields ?? {});
 }

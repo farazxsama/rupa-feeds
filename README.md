@@ -1,6 +1,6 @@
-# Rupa Feeds — website + content dashboard
+# Rupa Feeds — website + content dashboard + billing counter
 
-Public site with a scroll-driven video → 3D pond story on the homepage, plus an admin dashboard (`/admin`) where every piece of text, image, product and list on the site can be edited. Content is stored in MySQL / MariaDB (Hostinger phpMyAdmin); until a database is connected the site shows its built-in content.
+Public site with a scroll-driven video → 3D pond story on the homepage, an admin dashboard (`/admin`) where every piece of text, image, product, list and per-page SEO on the site can be edited, and a branch billing counter (`/billing`) for counter staff. Content is stored in MySQL / MariaDB (Hostinger phpMyAdmin); until a database is connected the site shows its built-in content.
 
 Stack: Next.js 15 (App Router) · React 19 · TypeScript · Tailwind 3 · three.js / React Three Fiber / drei · GSAP ScrollTrigger · mysql2 · jose (sessions) · bcryptjs.
 
@@ -20,8 +20,10 @@ URL flags for QA: `?mode=fallback` (no 3D), `?mode=3d` (force 3D despite reduced
 2. hPanel → **phpMyAdmin** → select the database → **Import** → choose `database/schema.sql` → **Go**. (Safe to run again; it never touches existing data.)
 3. Set the environment variables from `.env.example` (`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`, optionally `UPLOAD_DIR`) and restart the app.
    If the app runs outside Hostinger, enable **Remote MySQL** for its IP and use the host shown there.
-4. Open `/admin/login` — the first visit offers **Create the first admin**. More admins can be added under *Account*.
+4. Open `/admin/login` — the first visit offers **Create the first admin** (a super admin). Counter staff are added under *Users & account* (role "Counter staff" + their branch) and sign in at `/billing/login`.
 5. Optional: import `database/seed.sql` the same way to fill every page and list with the current built-in content in one go (safe to re-run; never overwrites edits). Without it, click **Import them to edit** in each list. Regenerate it with `npm run db:seed-sql` after changing `src/content/defaults/`.
+
+**Upgrading a database created before the billing counter (Dec 2026):** import `database/upgrade-2026-12-billing.sql` once in phpMyAdmin. It adds user roles/branches and the billing tables (`customers`, `sales`, `sale_items`, `bill_counters`); existing admins become super admins. New installs only need `schema.sql`. If you skip it, the dashboard reports "database needs the upgrade file".
 
 Without a database the site keeps working with built-in content; the dashboard explains what is missing. The contact form then shows a "please call or WhatsApp us" message instead of saving.
 
@@ -31,9 +33,24 @@ Without a database the site keeps working with built-in content; the dashboard e
 | --- | --- |
 | Pages | Home, About, Products page (+ shared product-detail text), Branches page, Gallery page, Contact page, Shared sections (certifications / videos / testimonials headings, show/hide) |
 | Lists | Products (tabs: basics, images, home page, detail page, benefits), Branches, Testimonials, Certifications, YouTube videos, Gallery photos — add, edit, duplicate, hide, reorder, delete |
-| Manage | Messages (contact form inbox), Media library (uploads), Site settings (brand, logo, menu, footer, social links, floating call/WhatsApp, SEO), Account (password, admins) |
+| Manage | Messages (contact form inbox), Media library (uploads), Site settings (brand, logo, header tagline, menu, footer, social links, floating call/WhatsApp, home/default SEO), Users & account (password, super admins, counter staff) |
+
+Every page document has an **SEO** group (meta title, description, keywords) and every product has an SEO tab; the home page SEO in Site settings is the site-wide default. Every page except the homepage opens with a half-screen banner (`components/ui/PageBanner.tsx`) whose image/heading are edited in that page's "Page banner" group (products: per-product banner image, falling back to the Products page default).
 
 Every editor screen is lazy-loaded (`next/dynamic` + skeletons). Errors are shown as toasts plus inline per-field messages; saving goes live immediately (cache tag `content` is revalidated).
+
+## Billing counter (`/billing`)
+
+| Role | Can |
+| --- | --- |
+| Super admin | Website dashboard + billing for every branch (view, edit, delete bills, reports, CSV export), manage users |
+| Counter staff | Only `/billing` for their own branch: new bills, edit bills, record payments, customers, reports; cannot delete bills |
+
+- **New bill**: type a phone number or name → returning customers show their totals and recent purchases with a one-click *Repeat*; add feed lines (bags × rate; the last rate for that customer is remembered), discount, payment mode (cash / UPI / card / bank / credit), amount received. Ctrl+Enter saves; the bill can be printed right away.
+- Bills are numbered per branch and year: `RF{branch}-{year}-{00001}`. Customers are unique by 10-digit mobile number; each bill keeps a snapshot of the customer's details.
+- Money is stored in paise-exact decimals; "today" uses India time (`BILLING_TIMEZONE`, default `Asia/Kolkata`).
+- A branch that has bills cannot be deleted (hide it instead).
+- Code: `src/lib/billing/` (repo + client-safe helpers), `src/app/api/billing/*`, `src/app/billing/*`, `src/components/billing/*`. The admin and billing UIs share `src/components/dashboard/` (shell, login screen, Inter font).
 
 ## How content works
 
@@ -52,9 +69,9 @@ Files go to `UPLOAD_DIR` (default `./storage/uploads`, git-ignored) and are serv
 
 ## Security notes
 
-- Admin pages and `/api/admin/*` are protected by middleware and re-checked in each route. Sessions are 8-hour HS256 JWTs in an httpOnly cookie; production refuses to sign in without a `JWT_SECRET` of ≥ 32 characters.
+- Admin/billing pages and `/api/admin/*`, `/api/billing/*` are protected by middleware and re-checked in each route against the database (disabled or deleted users are signed out immediately; staff are limited to their branch server-side). Sessions are 8-hour HS256 JWTs in an httpOnly cookie; production refuses to sign in without a `JWT_SECRET` of ≥ 32 characters.
 - Passwords: bcrypt (cost 12), min 10 chars with a letter and a number. Login and contact form are rate-limited per IP (in-memory, per process).
-- Never commit `.env` or database dumps (`*.sql` other than `database/schema.sql` is git-ignored).
+- Never commit `.env` or database dumps (`*.sql` other than `database/schema.sql`, `seed.sql` and `upgrade-*.sql` is git-ignored).
 
 ## Homepage story
 

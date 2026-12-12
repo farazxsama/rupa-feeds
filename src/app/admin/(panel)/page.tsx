@@ -6,5 +6,5 @@ const Dashboard = dynamic(() => import("@/components/admin/Dashboard"), { loadin
 
 export default async function DashboardPage() {
   const admin = await currentAdmin();
-  return <Dashboard username={admin.username} />;
+  return <Dashboard username={admin.name} />;
 }

@@ -213,9 +213,15 @@ export default function InquiriesManager() {
               <Button variant="secondary" onClick={() => void setRead(open, !open.isRead)}>
                 Mark as {open.isRead ? "unread" : "read"}
               </Button>
-              <a href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject || "Your message to Rupa Feeds"}`)}`} className="inline-flex items-center gap-2 rounded-lg bg-pond-700 px-4 py-2 text-sm font-semibold text-white hover:bg-pond-800">
-                <Mail size={16} /> Reply by email
-              </a>
+              {open.email ? (
+                <a href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject || "Your message to Rupa Feeds"}`)}`} className="inline-flex items-center gap-2 rounded-xl bg-pond-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-pond-800">
+                  <Mail size={16} /> Reply by email
+                </a>
+              ) : open.phone ? (
+                <a href={`tel:${open.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-2 rounded-xl bg-pond-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-pond-800">
+                  <Phone size={16} /> Call back
+                </a>
+              ) : null}
             </>
           }
         >
@@ -223,9 +229,13 @@ export default function InquiriesManager() {
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</dt>
               <dd className="mt-0.5 break-all">
-                <a href={`mailto:${open.email}`} className="font-medium text-pond-700 hover:underline">
-                  {open.email}
-                </a>
+                {open.email ? (
+                  <a href={`mailto:${open.email}`} className="font-medium text-pond-700 hover:underline">
+                    {open.email}
+                  </a>
+                ) : (
+                  "—"
+                )}
               </dd>
             </div>
             <div>

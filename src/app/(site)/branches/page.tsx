@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+import { seoMetadata } from "@/lib/seo";
 import type { ReactNode } from "react";
 import { Mail, MapPin, Phone, type LucideIcon } from "lucide-react";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { getCollection, getDoc } from "@/lib/content";
+import { PageBanner } from "@/components/ui/PageBanner";
 
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getDoc("branchesPage");
-  return { title: seo.title, description: seo.description || undefined };
+  return seoMetadata(seo);
 }
 
 /** BRANCHES — page copy: admin → Branches page; cards: admin → Branches. */
@@ -39,44 +41,22 @@ export default async function BranchesPage() {
 
   return (
       <main id="main" className="bg-mist">
-        {/* Hero */}
-        <section
-          aria-labelledby="branches-title"
-          className="relative overflow-hidden pt-16 text-white"
-          style={{ background: "radial-gradient(120% 140% at 15% 0%, #0504aa 0%, #030378 50%, #020250 100%)" }}
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-pond-300/15 blur-3xl" />
-          <div className={`${wrap} relative py-16 sm:py-20`}>
-            <nav aria-label="Breadcrumb" className="text-sm text-white/65">
-              <a href="/" className="hover:text-white">
-                Home
-              </a>
-              <span className="mx-2" aria-hidden="true">
-                /
-              </span>
-              <span aria-current="page" className="text-white">
-                Our Branches
-              </span>
-            </nav>
-            <p className="eyebrow mt-8 text-pond-300">{hero.eyebrow}</p>
-            <h1 id="branches-title" className="mt-4 max-w-3xl font-display text-[2.5rem] font-semibold leading-[1.06] sm:text-6xl">
-              {hero.title}
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{hero.body}</p>
-            <ul className="mt-9 flex flex-wrap gap-2.5">
+        <PageBanner id="branches-title" image={hero.image} eyebrow={hero.eyebrow} title={hero.title} body={hero.body} crumbs={[{ label: "Home", href: "/" }, { label: "Our Branches" }]}>
+          {branches.length > 0 && (
+            <ul className="flex flex-wrap gap-2.5">
               {branches.map((b, i) => (
                 <li key={b.id}>
                   <a
                     href={`#branch-${i + 1}`}
-                    className="inline-flex rounded-full border border-white/25 bg-white/[0.07] px-4 py-2 text-sm font-medium text-white/90 transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                    className="inline-flex rounded-full border border-white/25 bg-white/[0.08] px-4 py-2 text-sm font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                   >
                     {b.name}
                   </a>
                 </li>
               ))}
             </ul>
-          </div>
-        </section>
+          )}
+        </PageBanner>
 
         {/* Branch cards */}
         <section aria-labelledby="branch-list-title" className="py-20 sm:py-24">

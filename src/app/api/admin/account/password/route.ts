@@ -1,9 +1,9 @@
-import { ok, handleError, readJson, requireAdmin, ApiError } from "@/lib/api";
+import { ok, handleError, readJson, requireUser, ApiError } from "@/lib/api";
 import { checkPassword, findAdminById, passwordProblem, setPassword } from "@/lib/admin/users";
 
 export async function POST(req: Request) {
   try {
-    const s = await requireAdmin();
+    const s = await requireUser();
     const body = await readJson(req);
     const current = typeof body.current === "string" ? body.current : "";
     const next = typeof body.next === "string" ? body.next : "";

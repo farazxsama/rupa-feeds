@@ -1,67 +1,50 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { KeyRound, Trash2, UserPlus } from "lucide-react";
+import { Building2, Pencil, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { AdminApiError, api, errorMessage } from "./api";
 import { useToast } from "./Toast";
-import { Badge, Button, Card, ConfirmDialog, Notice, PageHeader, Skeleton, formatDate, inputCls } from "./ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Notice, PageHeader, Skeleton, formatDate } from "./ui";
+import { ChangePassword } from "@/components/dashboard/ChangePassword";
+import { SelectInput, TextInput } from "@/components/dashboard/inputs";
+import type { BillingBranch, BillingMeta } from "@/lib/billing/shared";
 
-type Admin = { id: number; username: string; createdAt: string; lastLoginAt: string | null };
+type Role = "super_admin" | "staff";
+type User = {
+  id: number;
+  username: string;
+  name: string;
+  role: Role;
+  branchId: number | null;
+  branchName: string | null;
+  isActive: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+};
+type Form = { username: string; fullName: string; role: Role; branchId: string; isActive: boolean; password: string; confirm: string };
 
-function Input({ label, name, value, onChange, error, type = "password", autoComplete }: { label: string; name: string; value: string; onChange: (v: string) => void; error?: string; type?: string; autoComplete?: string }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-slate-800">{label}</span>
-      <input
-        name={name}
-        type={type}
-        value={value}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={error ? true : undefined}
-        className={inputCls(!!error)}
-      />
-      {error && <span className="mt-1.5 block text-sm font-medium text-red-600">{error}</span>}
-    </label>
-  );
-}
+const EMPTY: Form = { username: "", fullName: "", role: "staff", branchId: "", isActive: true, password: "", confirm: "" };
 
+/** Users & account: change own password, and (super admin) manage super admins and branch counter staff. */
 export default function AccountSettings({ currentId }: { currentId: number }) {
   const toast = useToast();
-
-  // change password
-  const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
-  const [pwErr, setPwErr] = useState<Record<string, string>>({});
-  const [pwBusy, setPwBusy] = useState(false);
-
-  const changePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    setPwBusy(true);
-    setPwErr({});
-    try {
-      await api("/api/admin/account/password", { method: "POST", body: pw });
-      setPw({ current: "", next: "", confirm: "" });
-      toast.success("Password changed");
-    } catch (err) {
-      if (err instanceof AdminApiError) setPwErr(err.fields);
-      toast.error("Password not changed", errorMessage(err));
-    } finally {
-      setPwBusy(false);
-    }
-  };
-
-  // admins
-  const [admins, setAdmins] = useState<Admin[] | null>(null);
+  const [users, setUsers] = useState<User[] | null>(null);
+  const [branches, setBranches] = useState<BillingBranch[]>([]);
   const [listErr, setListErr] = useState<string | null>(null);
-  const [nu, setNu] = useState({ username: "", password: "", confirm: "" });
-  const [nuErr, setNuErr] = useState<Record<string, string>>({});
-  const [nuBusy, setNuBusy] = useState(false);
-  const [removing, setRemoving] = useState<Admin | null>(null);
+
+  const [editing, setEditing] = useState<User | "new" | null>(null);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<User | null>(null);
   const [rmBusy, setRmBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setAdmins(await api<Admin[]>("/api/admin/account/users"));
+      const [u, meta] = await Promise.all([api<User[]>("/api/admin/account/users"), api<BillingMeta>("/api/billing/meta").catch(() => null)]);
+      setUsers(u);
+      if (meta) setBranches(meta.branches);
+      setListErr(null);
     } catch (e) {
       setListErr(errorMessage(e));
     }
@@ -70,110 +53,232 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
     void load();
   }, [load]);
 
-  const addAdmin = async (e: FormEvent) => {
-    e.preventDefault();
-    setNuBusy(true);
-    setNuErr({});
+  const open = (u: User | "new") => {
+    setErrs({});
+    setEditing(u);
+    setForm(
+      u === "new"
+        ? { ...EMPTY, branchId: branches.length === 1 ? String(branches[0].id) : "" }
+        : { username: u.username, fullName: u.name, role: u.role, branchId: u.branchId ? String(u.branchId) : "", isActive: u.isActive, password: "", confirm: "" }
+    );
+  };
+
+  const save = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    setErrs({});
+    const body = { ...form, branchId: form.branchId ? Number(form.branchId) : null, password: form.password || undefined, confirm: form.password ? form.confirm : undefined };
     try {
-      await api("/api/admin/account/users", { method: "POST", body: nu });
-      toast.success("Admin added", `${nu.username} can now sign in.`);
-      setNu({ username: "", password: "", confirm: "" });
+      if (editing === "new") {
+        await api("/api/admin/account/users", { method: "POST", body });
+        toast.success("User added", `${form.username} can now sign in${form.role === "staff" ? " to the billing counter" : ""}.`);
+      } else {
+        await api(`/api/admin/account/users/${editing.id}`, { method: "PUT", body });
+        toast.success("User updated");
+      }
+      setEditing(null);
       await load();
     } catch (err) {
-      if (err instanceof AdminApiError) setNuErr(err.fields);
-      toast.error("Admin not added", errorMessage(err));
+      if (err instanceof AdminApiError) setErrs(err.fields);
+      toast.error(editing === "new" ? "User not added" : "Changes not saved", errorMessage(err));
     } finally {
-      setNuBusy(false);
+      setBusy(false);
     }
   };
 
-  const removeAdmin = async () => {
+  const remove = async () => {
     if (!removing) return;
     setRmBusy(true);
     try {
       await api(`/api/admin/account/users/${removing.id}`, { method: "DELETE" });
-      toast.success("Admin removed");
+      toast.success("User deleted", `${removing.username} can no longer sign in.`);
       setRemoving(null);
       await load();
     } catch (e) {
-      toast.error("Couldn't remove the admin", errorMessage(e));
+      toast.error("Not deleted", errorMessage(e));
     } finally {
       setRmBusy(false);
     }
   };
 
-  return (
-    <div>
-      <PageHeader title="Account" description="Change your password and manage who can sign in to this dashboard." />
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-6">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <KeyRound size={18} className="text-pond-700" aria-hidden="true" /> Change password
-          </h2>
-          <form onSubmit={changePassword} className="mt-5 space-y-4" noValidate>
-            <Input label="Current password" name="current" autoComplete="current-password" value={pw.current} onChange={(v) => setPw({ ...pw, current: v })} error={pwErr.current} />
-            <Input label="New password" name="next" autoComplete="new-password" value={pw.next} onChange={(v) => setPw({ ...pw, next: v })} error={pwErr.next} />
-            <Input label="Repeat new password" name="confirm" autoComplete="new-password" value={pw.confirm} onChange={(v) => setPw({ ...pw, confirm: v })} error={pwErr.confirm} />
-            <p className="text-xs text-slate-500">At least 10 characters, with at least one letter and one number.</p>
-            <Button type="submit" loading={pwBusy}>
-              Change password
-            </Button>
-          </form>
-        </Card>
+  const isSelf = editing !== null && editing !== "new" && editing.id === currentId;
 
-        <Card className="p-6">
-          <h2 className="flex items-center gap-2 font-semibold text-slate-900">
-            <UserPlus size={18} className="text-pond-700" aria-hidden="true" /> Admin accounts
-          </h2>
-          {listErr && (
-            <div className="mt-4">
-              <Notice tone="error" title="Couldn't load admin accounts">
-                {listErr}
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Manage"
+        title="Users & account"
+        description="Super admins manage the website and see billing for every branch. Counter staff only see the billing counter for their own branch."
+        actions={
+          <Button icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => open("new")} disabled={!users}>
+            Add user
+          </Button>
+        }
+      />
+
+      <Card className="overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
+          <Users size={18} className="text-pond-700" aria-hidden="true" />
+          <h2 className="font-display text-base font-bold text-slate-900">People who can sign in</h2>
+        </div>
+        {listErr ? (
+          <div className="p-6">
+            <Notice tone="error" title="Couldn't load users" action={<Button variant="secondary" onClick={() => void load()}>Retry</Button>}>
+              {listErr}
+            </Notice>
+          </div>
+        ) : !users ? (
+          <div className="space-y-3 p-6">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : users.length === 0 ? (
+          <div className="p-6">
+            <EmptyState title="No users yet" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-[13.5px]">
+              <thead className="bg-slate-50/80 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                <tr>
+                  <th className="px-6 py-3">Person</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Branch</th>
+                  <th className="px-4 py-3">Last sign-in</th>
+                  <th className="px-6 py-3 text-right">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {users.map((u) => (
+                  <tr key={u.id} className={u.isActive ? "" : "bg-slate-50/60 text-slate-400"}>
+                    <td className="px-6 py-3.5">
+                      <p className="font-semibold text-slate-900">
+                        {u.name} {u.id === currentId && <span className="ml-1 text-[12px] font-medium text-slate-400">(you)</span>}
+                      </p>
+                      <p className="text-[12.5px] text-slate-500">@{u.username}</p>
+                    </td>
+                    <td className="px-4 py-3.5">
+                      {u.role === "super_admin" ? (
+                        <Badge tone="blue">
+                          <ShieldCheck size={12} aria-hidden="true" /> Super admin
+                        </Badge>
+                      ) : (
+                        <Badge tone="slate">Counter staff</Badge>
+                      )}
+                      {!u.isActive && (
+                        <span className="ml-1.5">
+                          <Badge tone="red">Disabled</Badge>
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-600">{u.role === "super_admin" ? "All branches" : u.branchName ?? <span className="text-red-600">Not assigned</span>}</td>
+                    <td className="px-4 py-3.5 text-slate-500">{u.lastLoginAt ? formatDate(u.lastLoginAt) : "Never"}</td>
+                    <td className="px-6 py-3.5">
+                      <div className="flex justify-end gap-1">
+                        <Button size="sm" variant="ghost" icon={<Pencil size={14} aria-hidden="true" />} onClick={() => open(u)}>
+                          Edit
+                        </Button>
+                        {u.id !== currentId && (
+                          <Button size="sm" variant="ghost" className="!text-red-600 hover:!bg-red-50" icon={<Trash2 size={14} aria-hidden="true" />} onClick={() => setRemoving(u)}>
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      <ChangePassword />
+
+      <Modal
+        open={editing !== null}
+        onClose={() => !busy && setEditing(null)}
+        title={editing === "new" ? "Add a user" : "Edit user"}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setEditing(null)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} loading={busy}>
+              {editing === "new" ? "Add user" : "Save changes"}
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
+          <TextInput label="Full name" name="fullName" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} error={errs.fullName} hint="Printed on bills as “Billed by”." />
+          <TextInput label="Username" name="username" autoComplete="off" value={form.username} onChange={(v) => setForm({ ...form, username: v })} error={errs.username} />
+          <SelectInput label="Role" name="role" value={form.role} onChange={(v) => setForm({ ...form, role: v as Role })} error={errs.role} disabled={isSelf}>
+            <option value="staff">Counter staff (one branch, billing only)</option>
+            <option value="super_admin">Super admin (everything)</option>
+          </SelectInput>
+          {form.role === "staff" ? (
+            <SelectInput label="Branch" name="branchId" value={form.branchId} onChange={(v) => setForm({ ...form, branchId: v })} error={errs.branchId}>
+              <option value="">Choose a branch…</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {b.isActive ? "" : " (hidden on website)"}
+                </option>
+              ))}
+            </SelectInput>
+          ) : (
+            <div className="flex items-end">
+              <p className="flex items-center gap-2 rounded-xl bg-pond-100/60 px-3.5 py-2.5 text-[13px] text-pond-900">
+                <Building2 size={15} aria-hidden="true" /> Sees all branches
+              </p>
+            </div>
+          )}
+          {form.role === "staff" && branches.length === 0 && (
+            <div className="sm:col-span-2">
+              <Notice tone="warning" title="No branches yet">
+                Add your branches under Lists → Branches (or import the built-in ones) before adding counter staff.
               </Notice>
             </div>
           )}
-          {!admins && !listErr && <Skeleton className="mt-4 h-24" />}
-          {admins && (
-            <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {admins.map((a) => (
-                <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                      {a.username} {a.id === currentId && <Badge tone="blue">You</Badge>}
-                    </p>
-                    <p className="text-xs text-slate-500">Last sign-in: {formatDate(a.lastLoginAt)}</p>
-                  </div>
-                  {a.id !== currentId && (
-                    <button type="button" onClick={() => setRemoving(a)} className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remove ${a.username}`}>
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+          <TextInput
+            label={editing === "new" ? "Password" : "New password"}
+            optional={editing !== "new"}
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(v) => setForm({ ...form, password: v })}
+            error={errs.password}
+            hint={editing === "new" ? "At least 10 characters, with a letter and a number." : "Leave empty to keep the current password."}
+          />
+          <TextInput label="Repeat password" type="password" name="confirm" autoComplete="new-password" value={form.confirm} onChange={(v) => setForm({ ...form, confirm: v })} error={errs.confirm} />
+          {editing !== "new" && (
+            <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-[13.5px] text-slate-700 sm:col-span-2">
+              <input type="checkbox" className="h-4 w-4 accent-pond-700" checked={form.isActive} disabled={isSelf} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+              Account active — untick to block sign-in without deleting the user (their bills stay).
+            </label>
           )}
-          <form onSubmit={addAdmin} className="mt-6 space-y-4 border-t border-slate-100 pt-5" noValidate>
-            <p className="text-sm font-semibold text-slate-800">Add an admin</p>
-            <Input label="Username" name="username" type="text" autoComplete="off" value={nu.username} onChange={(v) => setNu({ ...nu, username: v })} error={nuErr.username} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Password" name="password" autoComplete="new-password" value={nu.password} onChange={(v) => setNu({ ...nu, password: v })} error={nuErr.password} />
-              <Input label="Repeat password" name="confirm" autoComplete="new-password" value={nu.confirm} onChange={(v) => setNu({ ...nu, confirm: v })} error={nuErr.confirm} />
-            </div>
-            <Button type="submit" variant="secondary" loading={nuBusy}>
-              Add admin
-            </Button>
-          </form>
-        </Card>
-      </div>
+          <button type="submit" hidden aria-hidden="true" />
+        </form>
+      </Modal>
 
       <ConfirmDialog
         open={!!removing}
-        title="Remove this admin?"
-        body={`${removing?.username} will no longer be able to sign in.`}
-        confirmLabel="Remove"
+        title="Delete this user?"
         busy={rmBusy}
         onClose={() => setRemoving(null)}
-        onConfirm={() => void removeAdmin()}
+        onConfirm={() => void remove()}
+        body={
+          <>
+            <strong>{removing?.name}</strong> (@{removing?.username}) will no longer be able to sign in. Bills they created are kept. To pause access instead, edit the user and untick
+            “Account active”.
+          </>
+        }
       />
     </div>
   );

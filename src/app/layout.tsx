@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getDoc } from "@/lib/content";
+import { seoMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo, brand } = await getDoc("settings");
-  return { title: seo.title, description: seo.description || undefined, applicationName: brand };
+  return { ...seoMetadata(seo), applicationName: brand };
 }
 
 export const viewport: Viewport = {

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { seoMetadata } from "@/lib/seo";
 import { ArrowRight, BadgeIndianRupee, Check, Droplet, Fish, FlaskConical, Heart, Leaf, RefreshCw, ShieldCheck, TrendingUp } from "lucide-react";
 import { notFound } from "next/navigation";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { getCollection, getDoc, getProductBySlug, getProducts } from "@/lib/content";
+import { PageBanner } from "@/components/ui/PageBanner";
 
 export const revalidate = 300;
 // Products added in the admin after the build are rendered on first visit.
@@ -18,7 +20,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const [product, settings] = await Promise.all([getProductBySlug(slug), getDoc("settings")]);
   if (!product) return { title: `Product not found — ${settings.brand}` };
-  return { title: `${product.name} — ${settings.brand}`, description: product.intro };
+  return seoMetadata(product.seo, { title: `${product.name} — ${settings.brand}`, description: product.intro });
 }
 
 
@@ -68,60 +70,48 @@ export default async function ProductPage({ params }: Params) {
 
   return (
       <main id="main" className="bg-mist">
-        {/* 1. Hero */}
-        <section
-          aria-labelledby="product-title"
-          className="relative overflow-hidden pt-16 text-white"
-          style={{ background: "radial-gradient(120% 140% at 15% 0%, #0504aa 0%, #030378 50%, #020250 100%)" }}
+        <PageBanner
+          id="product-title"
+          image={product.bannerImage || detail.banner}
+          eyebrow={product.tagline || undefined}
+          title={product.name}
+          body={product.intro}
+          crumbs={[{ label: "Home", href: "/" }, { label: "Products", href: "/products" }, { label: product.name }]}
         >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-10 h-96 w-96 rounded-full bg-pond-300/15 blur-3xl" />
-          <div className={`${wrap} relative grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-16`}>
-            <div>
-              <nav aria-label="Breadcrumb" className="text-sm text-white/65">
-                <a href="/" className="hover:text-white">
-                  Home
-                </a>
-                <span className="mx-2" aria-hidden="true">
-                  /
-                </span>
-                <a href="/products" className="hover:text-white">
-                  Products
-                </a>
-                <span className="mx-2" aria-hidden="true">
-                  /
-                </span>
-                <span aria-current="page" className="text-white">
-                  {product.name}
-                </span>
-              </nav>
-              {product.tagline && <p className="eyebrow mt-8 text-pond-300">{product.tagline}</p>}
-              <h1 id="product-title" className="mt-4 font-display text-[2.75rem] font-semibold leading-[1.04] sm:text-6xl lg:text-7xl">
-                {product.name}
-              </h1>
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{product.intro}</p>
-              <dl className="mt-9 grid max-w-xl grid-cols-2 gap-3">
-                {product.specs.map((s) => (
-                  <div key={s.label} className="rounded-2xl border border-white/15 bg-white/[0.07] px-4 py-3.5 backdrop-blur-sm">
-                    <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/60">{s.label}</dt>
-                    <dd className="mt-1 font-display text-lg font-medium">{s.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-9 flex flex-wrap gap-3">
-                <a href={page.cta.button.href || "/contact"} className="btn-primary">
-                  {page.cta.button.label || "Contact Us"}
-                </a>
-                <a href="#overview" className="btn-ghost">
-                  Product details
-                </a>
-              </div>
-            </div>
+          <div className="flex flex-wrap gap-3">
+            <a href={page.cta.button.href || "/contact"} className="btn-primary">
+              {page.cta.button.label || "Contact Us"}
+            </a>
+            <a href="#overview" className="btn-ghost">
+              Product details
+            </a>
+          </div>
+        </PageBanner>
+
+        {/* At a glance: bag photo + key specs */}
+        <section aria-label={`${product.name} at a glance`} className="bg-white py-14 sm:py-20">
+          <div className={`${wrap} grid items-center gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16`}>
             <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-              <div aria-hidden="true" className="absolute inset-6 rounded-[2.5rem] bg-pond-300/25 blur-2xl" />
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/40 bg-white p-6 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.65)] sm:p-8">
+              <div aria-hidden="true" className="absolute inset-6 rounded-[2.5rem] bg-pond-100 blur-2xl" />
+              <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-white p-6 shadow-[0_40px_80px_-40px_rgba(3,3,120,0.45)] sm:p-8">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={product.image} alt={product.imageAlt} className="mx-auto aspect-square w-full object-contain" />
               </div>
+            </div>
+            <div>
+              {product.zone && <p className="eyebrow text-pond-700">{product.zone}</p>}
+              <h2 className="mt-3 font-display text-3xl font-semibold leading-tight text-ink sm:text-4xl">{product.name}</h2>
+              {product.summary && <p className="mt-4 max-w-xl text-base leading-relaxed text-ink/70 sm:text-lg">{product.summary}</p>}
+              {product.specs.length > 0 && (
+                <dl className="mt-8 grid max-w-xl grid-cols-2 gap-3">
+                  {product.specs.map((s) => (
+                    <div key={s.label} className="rounded-2xl border border-ink/10 bg-mist px-4 py-3.5">
+                      <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink/50">{s.label}</dt>
+                      <dd className="mt-1 font-display text-lg font-medium text-ink">{s.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
             </div>
           </div>
         </section>

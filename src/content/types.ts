@@ -4,8 +4,8 @@
  */
 
 export type Link = { label: string; href: string };
-export type Seo = { title: string; description: string };
-export type Hero = { eyebrow: string; title: string; body: string };
+export type Seo = { title: string; description: string; keywords: string };
+export type Hero = { eyebrow: string; title: string; body: string; /** Banner background photo. */ image: string };
 
 export const SOCIAL_PLATFORMS = ["Facebook", "Instagram", "X", "YouTube", "WhatsApp", "LinkedIn"] as const;
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
@@ -15,6 +15,8 @@ export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export type Settings = {
   brand: string;
   wordmark: string;
+  /** Short line beside the logo in the header, e.g. "Best Feed, Best Growth". */
+  headerTagline: string;
   logoImage: string;
   nav: Link[];
   navCta: Link;
@@ -34,6 +36,7 @@ export type HomeContent = {
 
 export type AboutContent = {
   seo: Seo;
+  hero: Hero;
   heroVideo: string;
   heroPoster: string;
   intro: { eyebrow: string; title: string; paragraphs: string[]; image: string; imageLabel: string };
@@ -49,7 +52,7 @@ export type ContactContent = {
   address: { title: string; lines: string[] };
   emails: string[];
   phones: { label: string; tel: string }[];
-  form: { kicker: string; title: string; body: string; subjects: string[]; success: string; failure: string };
+  form: { kicker: string; title: string; body: string; success: string; failure: string };
   dealers: { title: string; body: string };
   hours: { title: string; rows: { days: string; time: string }[] };
   map: { kicker: string; title: string; embedSrc: string };
@@ -70,7 +73,7 @@ export type ProductsPageContent = {
   range: { kicker: string; title: string };
   about: { kicker: string; title: string; paragraphs: string[]; motto: string; points: string[] };
   cta: { title: string; body: string; button: Link };
-  detail: { relatedKicker: string; relatedTitle: string; ctaTitle: string; ctaBody: string };
+  detail: { banner: string; relatedKicker: string; relatedTitle: string; ctaTitle: string; ctaBody: string };
 };
 
 export type SectionsContent = {
@@ -110,6 +113,10 @@ export type Product = {
   how: { title: string; intro: string; steps: { title: string; body: string }[] };
   species: { title: string; intro: string; list: string[]; note: string };
   why: { title: string; body: string; points: string[] };
+  /** Banner photo for this product's page ("" = the shared default). */
+  bannerImage: string;
+  /** Product page SEO; empty values fall back to the product name / intro. */
+  seo: Seo;
 };
 
 export type Branch = { name: string; address: string; phoneLabel: string; phoneTel: string; email: string; mapSrc: string };

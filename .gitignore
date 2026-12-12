@@ -12,5 +12,6 @@ next-env.d.ts
 *.sql
 !database/schema.sql
 !database/seed.sql
+!database/upgrade-*.sql
 # admin uploads (served by /media/...)
 storage/

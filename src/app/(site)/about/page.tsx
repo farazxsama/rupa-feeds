@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { seoMetadata } from "@/lib/seo";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -22,12 +23,13 @@ import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { SOCIAL_ICONS } from "@/components/ui/socialIcons";
 import { getDoc } from "@/lib/content";
 import type { AboutContent, SocialPlatform } from "@/content/types";
+import { PageBanner } from "@/components/ui/PageBanner";
 
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getDoc("about");
-  return { title: seo.title, description: seo.description || undefined };
+  return seoMetadata(seo);
 }
 
 /** ABOUT US — all copy from admin → About page; social links from Site settings. */
@@ -91,20 +93,16 @@ export default async function AboutPage() {
 
   return (
     <main id="main" className="bg-white">
-        {/* Hero: full-screen background video only */}
-        <section aria-label="About Rupa Feeds" className="relative h-screen w-full overflow-hidden">
-          <video
-            src={about.heroVideo}
-            poster={about.heroPoster || undefined}
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        </section>
+        <PageBanner
+          id="about-title"
+          image={about.hero.image}
+          video={about.heroVideo || undefined}
+          poster={about.heroPoster}
+          eyebrow={about.hero.eyebrow}
+          title={about.hero.title}
+          body={about.hero.body}
+          crumbs={[{ label: "Home", href: "/" }, { label: "About Us" }]}
+        />
 
         {/* About + why farmers choose us */}
         <section aria-labelledby="intro-title" className="py-20 sm:py-28">

@@ -10,7 +10,12 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "rupa_admin_session";
 export const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
 
-export type SessionPayload = { sub: string; username: string };
+export type Role = "super_admin" | "staff";
+export const ROLES: Role[] = ["super_admin", "staff"];
+export const isRole = (v: unknown): v is Role => v === "super_admin" || v === "staff";
+
+/** `role` in the token is only used for routing in the middleware; API routes re-read the user from the database. */
+export type SessionPayload = { sub: string; username: string; role: Role };
 
 const DEV_SECRET = "dev-only-secret-change-me-dev-only-secret";
 
@@ -24,7 +29,7 @@ export function getSecret(): Uint8Array | null {
 export async function signSession(p: SessionPayload): Promise<string> {
   const secret = getSecret();
   if (!secret) throw new Error("JWT_SECRET is missing or shorter than 32 characters.");
-  return new SignJWT({ username: p.username })
+  return new SignJWT({ username: p.username, role: p.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(p.sub)
     .setIssuedAt()
@@ -38,7 +43,7 @@ export async function verifySession(token: string | undefined): Promise<SessionP
   try {
     const { payload } = await jwtVerify(token, secret, { algorithms: ["HS256"] });
     if (!payload.sub || typeof payload.username !== "string") return null;
-    return { sub: payload.sub, username: payload.username };
+    return { sub: payload.sub, username: payload.username, role: isRole(payload.role) ? payload.role : "super_admin" };
   } catch {
     return null;
   }

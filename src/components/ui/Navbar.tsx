@@ -15,7 +15,7 @@ export function Navbar({
   settings,
   productLinks,
 }: {
-  settings: Pick<Settings, "brand" | "wordmark" | "logoImage" | "nav" | "navCta">;
+  settings: Pick<Settings, "brand" | "wordmark" | "headerTagline" | "logoImage" | "nav" | "navCta">;
   productLinks: Link[];
 }) {
   const site = settings;
@@ -64,7 +64,26 @@ export function Navbar({
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {site.logoImage && <img src={site.logoImage} alt="" className="h-12 w-auto" />}
-          <span className="font-display text-2xl font-semibold uppercase tracking-normal text-white">{site.wordmark}</span>
+          <span className="flex flex-col leading-none sm:flex-row sm:items-center sm:gap-3.5">
+            <span className="font-display text-xl font-semibold uppercase tracking-normal text-white sm:text-2xl">{site.wordmark}</span>
+            {site.headerTagline && (
+              <>
+                <span aria-hidden="true" className="hidden h-6 w-px bg-white/20 lg:block" />
+                {/* same see-through treatment as the oversized footer wordmark, tuned to stay legible at this size */}
+                <span
+                  className="mt-1 whitespace-nowrap font-display text-[10.5px] font-bold uppercase tracking-[0.14em] text-transparent sm:mt-0 sm:hidden lg:inline xl:text-[13px]"
+                  style={{
+                    backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.35) 100%)",
+                    WebkitBackgroundClip: "text",
+                    backgroundClip: "text",
+                    WebkitTextStroke: "0.5px rgba(255,255,255,0.25)",
+                  }}
+                >
+                  {site.headerTagline}
+                </span>
+              </>
+            )}
+          </span>
         </a>
 
         <ul className="ml-auto mr-4 hidden items-center gap-8 whitespace-nowrap md:flex md:gap-5 lg:gap-8">

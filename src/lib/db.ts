@@ -69,13 +69,19 @@ export async function execute(sql: string, params: Param[] = []): Promise<Result
   return res;
 }
 
+export type Tx = {
+  execute: (sql: string, params?: Param[]) => Promise<ResultSetHeader>;
+  query: <T extends RowDataPacket>(sql: string, params?: Param[]) => Promise<T[]>;
+};
+
 /** Runs `fn` inside a transaction on one connection. */
-export async function transaction<T>(fn: (conn: { execute: (sql: string, params?: Param[]) => Promise<ResultSetHeader> }) => Promise<T>): Promise<T> {
+export async function transaction<T>(fn: (conn: Tx) => Promise<T>): Promise<T> {
   const conn = await pool().getConnection();
   try {
     await conn.beginTransaction();
     const out = await fn({
       execute: async (sql, params = []) => (await conn.execute<ResultSetHeader>(sql, params))[0],
+      query: async <R extends RowDataPacket>(sql: string, params: Param[] = []) => (await conn.query<R[]>(sql, params))[0],
     });
     await conn.commit();
     return out;
@@ -99,9 +105,22 @@ export function describeDbError(e: unknown): { code: string; message: string; st
     case "ER_NO_SUCH_TABLE":
       return {
         code: "DB_SCHEMA_MISSING",
-        message: "Database tables are missing. Import database/schema.sql in phpMyAdmin first.",
+        message:
+          "Database tables are missing. Import database/schema.sql in phpMyAdmin (or, for a database created before December 2026, database/upgrade-2026-12-billing.sql).",
         status: 503,
       };
+    case "ER_BAD_FIELD_ERROR":
+      return {
+        code: "DB_SCHEMA_OUTDATED",
+        message: "The database needs an update: import database/upgrade-2026-12-billing.sql in phpMyAdmin.",
+        status: 503,
+      };
+    case "ER_ROW_IS_REFERENCED":
+    case "ER_ROW_IS_REFERENCED_2":
+      return { code: "IN_USE", message: "This entry is still used elsewhere (for example by bills), so it can't be deleted.", status: 409 };
+    case "ER_NO_REFERENCED_ROW":
+    case "ER_NO_REFERENCED_ROW_2":
+      return { code: "MISSING_REFERENCE", message: "The selected branch or customer no longer exists. Reload the page and try again.", status: 409 };
     case "ER_ACCESS_DENIED_ERROR":
     case "ER_DBACCESS_DENIED_ERROR":
       return { code: "DB_ACCESS_DENIED", message: "The database rejected the username or password.", status: 503 };

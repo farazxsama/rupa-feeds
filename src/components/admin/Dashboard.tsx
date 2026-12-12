@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, FileText, Image as ImageIcon, Inbox, Layers, Mail } from "lucide-react";
+import { ArrowRight, FileText, Image as ImageIcon, Inbox, Layers, Mail, ReceiptText } from "lucide-react";
+import { formatMoney, formatNumber, type BillingStats } from "@/lib/billing/shared";
 import { COLLECTIONS, DOCS, DOC_KEYS } from "@/content/registry";
 import type { CollectionName } from "@/content/types";
 import { api, errorMessage } from "./api";
@@ -19,9 +20,13 @@ type Stats = {
 export default function Dashboard({ username }: { username: string }) {
   const [data, setData] = useState<{ db: DbStatus; stats: Stats | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [billing, setBilling] = useState<BillingStats | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
+    api<BillingStats>("/api/billing/stats")
+      .then(setBilling)
+      .catch(() => setBilling(null));
     try {
       setData(await api(`/api/admin/stats`));
     } catch (e) {
@@ -40,6 +45,7 @@ export default function Dashboard({ username }: { username: string }) {
   return (
     <div>
       <PageHeader
+        eyebrow="Content studio"
         title={`${greeting}, ${username}`}
         description="Update the website's text, images, products and lists. Changes go live as soon as you save."
         actions={
@@ -48,6 +54,31 @@ export default function Dashboard({ username }: { username: string }) {
           </a>
         }
       />
+
+      {billing && (
+        <Link
+          href="/billing/reports"
+          className="group mb-6 flex flex-col gap-4 overflow-hidden rounded-2xl bg-[linear-gradient(160deg,#05058c_0%,#030360_100%)] p-5 text-white shadow-[0_12px_30px_-14px_rgba(5,5,140,0.6)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
+        >
+          <div className="flex items-center gap-4">
+            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+              <ReceiptText size={20} className="text-gold-300" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-300">Billing today · all branches</p>
+              <p className="mt-0.5 font-display text-2xl font-bold tabular-nums">{formatMoney(billing.today.amount)}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13.5px] text-white/75">
+            <span>{formatNumber(billing.today.bills)} bills</span>
+            <span>{formatNumber(billing.today.bags)} bags</span>
+            <span>This month {formatMoney(billing.month.amount)}</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-white">
+              Reports <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </div>
+        </Link>
+      )}
 
       {error && (
         <div className="mb-6">
@@ -92,7 +123,7 @@ export default function Dashboard({ username }: { username: string }) {
                     <span className={`h-2 w-2 flex-none rounded-full ${m.isRead ? "bg-transparent" : "bg-pond-500"}`} aria-label={m.isRead ? undefined : "Unread"} />
                     <span className="min-w-0 flex-1">
                       <span className={`block truncate text-sm ${m.isRead ? "text-slate-700" : "font-semibold text-slate-900"}`}>{m.name}</span>
-                      <span className="block truncate text-xs text-slate-500">{m.subject || m.email}</span>
+                      <span className="block truncate text-xs text-slate-500">{m.subject || m.email || "Call-back request"}</span>
                     </span>
                     <span className="flex-none text-xs text-slate-400">{formatDate(m.createdAt)}</span>
                   </Link>

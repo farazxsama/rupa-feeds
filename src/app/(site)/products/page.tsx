@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { seoMetadata } from "@/lib/seo";
 import { ArrowRight, Check } from "lucide-react";
 import { PreFooterSections } from "@/components/sections/PreFooterSections";
 import { getDoc, getProducts } from "@/lib/content";
+import { PageBanner } from "@/components/ui/PageBanner";
 
 export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { seo } = await getDoc("productsPage");
-  return { title: seo.title, description: seo.description || undefined };
+  return seoMetadata(seo);
 }
 
 /** PRODUCTS — page copy: admin → Products page; feeds: admin → Products. */
@@ -21,62 +23,18 @@ export default async function ProductsPage() {
 
   return (
       <main id="main" className="bg-mist">
-        {/* Hero */}
-        <section
-          aria-labelledby="products-title"
-          className="relative overflow-hidden pt-16 text-white"
-          style={{ background: "radial-gradient(120% 140% at 15% 0%, #0504aa 0%, #030378 50%, #020250 100%)" }}
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-10 h-96 w-96 rounded-full bg-pond-300/15 blur-3xl" />
-          <div className={`${wrap} relative grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16`}>
-            <div>
-              <nav aria-label="Breadcrumb" className="text-sm text-white/65">
-                <a href="/" className="hover:text-white">
-                  Home
-                </a>
-                <span className="mx-2" aria-hidden="true">
-                  /
-                </span>
-                <span aria-current="page" className="text-white">
-                  Products
-                </span>
-              </nav>
-              <p className="eyebrow mt-8 text-pond-300">{range.eyebrow}</p>
-              <h1 id="products-title" className="mt-4 font-display text-[2.75rem] font-semibold leading-[1.04] sm:text-6xl lg:text-7xl">
-                {range.title}
-              </h1>
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg">{range.body}</p>
-              <div className="mt-9 flex flex-wrap gap-3">
-                <a href="#range" className="btn-primary">
-                  {range.primaryLabel || "View our feeds"}
-                </a>
-                {range.secondary.label && range.secondary.href && (
-                  <a href={range.secondary.href} className="btn-ghost">
-                    {range.secondary.label}
-                  </a>
-                )}
-              </div>
-            </div>
-            {/* the first three bags, side by side */}
-            <div className="relative">
-              <div aria-hidden="true" className="absolute inset-8 rounded-[2.5rem] bg-pond-300/25 blur-2xl" />
-              <ul className="relative grid grid-cols-3 items-end gap-3 sm:gap-4">
-                {productDetails.slice(0, 3).map((p, i) => (
-                  <li key={p.slug} className={i === 1 ? "pb-6 sm:pb-10" : ""}>
-                    <a
-                      href={`/products/${p.slug}`}
-                      className="block overflow-hidden rounded-2xl border border-white/40 bg-white p-2.5 shadow-[0_30px_60px_-28px_rgba(0,0,0,0.65)] transition duration-300 hover:-translate-y-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:rounded-3xl sm:p-4"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.image} alt={p.imageAlt} className="aspect-[3/4] w-full object-contain" />
-                      <span className="mt-2 block text-center text-[11px] font-semibold uppercase tracking-[0.14em] text-pond-900 sm:text-xs">{p.name}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <PageBanner id="products-title" image={range.image} eyebrow={range.eyebrow} title={range.title} body={range.body} crumbs={[{ label: "Home", href: "/" }, { label: "Products" }]}>
+          <div className="flex flex-wrap gap-3">
+            <a href="#range" className="btn-primary">
+              {range.primaryLabel || "View our feeds"}
+            </a>
+            {range.secondary.label && range.secondary.href && (
+              <a href={range.secondary.href} className="btn-ghost">
+                {range.secondary.label}
+              </a>
+            )}
           </div>
-        </section>
+        </PageBanner>
 
         {/* Product cards */}
         <section id="range" aria-labelledby="range-title" className="scroll-mt-20 py-20 sm:py-28">

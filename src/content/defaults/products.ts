@@ -66,5 +66,7 @@ export const defaultProducts: Product[] = productDetails.map((d) => {
     how: d.how,
     species: d.species,
     why: d.why,
+    bannerImage: "",
+    seo: { title: "", description: "", keywords: "" },
   };
 });

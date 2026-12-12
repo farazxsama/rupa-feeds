@@ -32,8 +32,11 @@ import { defaultBranches, defaultCertifications, defaultGallery, defaultTestimon
  * Shared by client and server — keep it free of server-only imports.
  */
 
+const bannerImage = (key = "image", label = "Banner image") => image(key, label, { help: "Background photo of the half-screen banner at the top of the page. Use a wide photo (at least 1600 px)." });
+
 const hero = () =>
-  group("hero", "Hero banner", [
+  group("hero", "Page banner", [
+    bannerImage(),
     text("eyebrow", "Small heading (eyebrow)", { max: 60 }),
     text("title", "Title", { required: true, max: 140 }),
     textarea("body", "Intro text", { rows: 3, max: 600 }),
@@ -61,6 +64,7 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
     fields: [
       text("brand", "Brand name", { required: true, max: 60, help: "Used in page titles, alt text and the copyright line." }),
       text("wordmark", "Logo text", { required: true, max: 40, help: "Shown next to the logo image in the header and footer." }),
+      text("headerTagline", "Header tagline", { max: 40, help: "Shown beside the logo in the header, in the same see-through style as the big footer text. Leave empty to hide." }),
       image("logoImage", "Logo image", { required: true }),
       repeater("nav", "Main menu", "menu link", [text("label", "Label", { required: true, max: 40 }), url("href", "Link", { required: true })], {
         titleKey: "label",
@@ -89,10 +93,16 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
         boolean("showWhatsapp", "Show the WhatsApp button"),
         url("whatsapp", "WhatsApp link", { help: "Format: https://wa.me/91XXXXXXXXXX" }),
       ]),
-      group("seo", "Default SEO (home page)", [
-        text("title", "Site title", { required: true, max: 80 }),
-        textarea("description", "Meta description", { rows: 2, max: 300 }),
-      ]),
+      group(
+        "seo",
+        "Home page SEO (also the site-wide default)",
+        [
+          text("title", "Meta title", { required: true, max: 80, help: "Home page title; other pages fall back to it." }),
+          textarea("description", "Meta description", { rows: 2, max: 300 }),
+          textarea("keywords", "Meta keywords", { rows: 2, max: 500, help: "Comma-separated. Used on every page that has no keywords of its own." }),
+        ],
+        { help: "Each page has its own SEO block too (Pages → … → Search engines)." }
+      ),
     ],
   },
 
@@ -143,8 +153,9 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
     defaults: defaultDocs.about,
     fields: [
       seo(),
-      video("heroVideo", "Hero video", { required: true, help: "MP4, muted and looping. Upload in Media or paste a /video/… path." }),
-      image("heroPoster", "Hero poster image", { help: "Shown while the video loads." }),
+      hero(),
+      video("heroVideo", "Banner video", { help: "Optional. MP4, muted and looping; plays behind the banner text instead of the banner image." }),
+      image("heroPoster", "Banner video poster", { help: "Shown while the video loads." }),
       group("intro", "Introduction", [
         text("eyebrow", "Small heading", { max: 60 }),
         text("title", "Title", { required: true, max: 140 }),
@@ -212,7 +223,6 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
         text("kicker", "Small heading", { max: 60 }),
         text("title", "Title", { max: 100 }),
         textarea("body", "Text", { rows: 2, max: 300 }),
-        list("subjects", "Subject options", { itemLabel: "subject", required: true, maxItems: 12 }),
         textarea("success", "Message after sending", { rows: 2, max: 300 }),
         textarea("failure", "Message if sending fails", { rows: 2, max: 300 }),
       ]),
@@ -260,7 +270,8 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
     defaults: defaultDocs.productsPage,
     fields: [
       seo(),
-      group("hero", "Hero banner", [
+      group("hero", "Page banner", [
+        bannerImage(),
         text("eyebrow", "Small heading", { max: 60 }),
         text("title", "Title", { required: true, max: 120 }),
         textarea("body", "Intro text", { rows: 2, max: 400 }),
@@ -277,6 +288,7 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
       ]),
       group("cta", "Call-to-action", [text("title", "Title", { max: 120 }), textarea("body", "Text", { rows: 2, max: 300 }), link("button", "Button")]),
       group("detail", "Product detail pages (shared)", [
+        bannerImage("banner", "Default banner image for product pages"),
         text("relatedKicker", "Related products: small heading", { max: 60 }),
         text("relatedTitle", "Related products: title", { max: 120 }),
         text("ctaTitle", "Call-to-action title", { max: 120, help: "{name} is replaced by the product name." }),
@@ -319,10 +331,11 @@ const PRODUCT_CODES = [
 
 export const PRODUCT_TABS: { label: string; keys: string[] }[] = [
   { label: "Basics", keys: ["name", "slug", "code", "zone", "tagline", "accent"] },
-  { label: "Images", keys: ["image", "imageAlt", "packagingImage"] },
+  { label: "Images", keys: ["image", "imageAlt", "bannerImage", "packagingImage"] },
   { label: "Home page", keys: ["homeCardText", "storyText", "features", "indicators"] },
   { label: "Detail page", keys: ["intro", "summary", "specs", "overview", "variants"] },
   { label: "Benefits & use", keys: ["benefits", "how", "species", "why"] },
+  { label: "SEO", keys: ["seo"] },
 ];
 
 const productFields: Field[] = [
@@ -334,6 +347,7 @@ const productFields: Field[] = [
   color("accent", "Accent colour", { help: "Used for the generated placeholder bag." }),
   image("image", "Product image", { required: true, help: "Bag photo on a white background." }),
   text("imageAlt", "Image description (alt text)", { max: 200 }),
+  image("bannerImage", "Page banner image", { help: "Background of this product page's banner. Leave empty to use the default from Products page → Product detail pages." }),
   image("packagingImage", "3D bag artwork", { help: "Front-on bag photo used for the rotating 3D bag on the home page. Leave empty to generate a placeholder." }),
   textarea("homeCardText", "Home page card text", { rows: 2, max: 300 }),
   textarea("storyText", "Story panel text", { rows: 2, max: 300, help: "Shown on the homepage scroll story (floating feed only)." }),
@@ -376,6 +390,7 @@ const productFields: Field[] = [
     textarea("note", "Note", { rows: 2, max: 500 }),
   ]),
   group("why", "Why choose", [text("title", "Title", { max: 100 }), textarea("body", "Text", { rows: 3, max: 800 }), list("points", "Points", { itemLabel: "point", maxItems: 10 })]),
+  seo({ required: false, label: "Search engines (SEO) for this product page" }),
 ];
 
 
