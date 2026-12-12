@@ -98,19 +98,8 @@ body {
 }
 .animate-hero-drift { animation: hero-drift 22s ease-in-out infinite alternate; }
 
-/* Dashboard accent tokens (tailwind `dash-*`). Admin = brand navy; billing = neutral. */
-:root {
-  --dash-50: 244 244 255;
-  --dash-100: 233 233 254;
-  --dash-300: 168 167 247;
-  --dash-500: 47 46 224;
-  --dash-600: 26 25 196;
-  --dash-700: 5 4 170;
-  --dash-800: 4 4 143;
-  --dash-900: 3 3 120;
-  --dash-950: 2 2 80;
-  --dash-kicker: 158 122 46;
-}
+/* Dashboard accent tokens (tailwind `dash-*`): neutral charcoal for the admin and billing dashboards. */
+:root,
 .theme-billing {
   --dash-50: 250 250 250;
   --dash-100: 244 244 245;

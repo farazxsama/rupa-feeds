@@ -99,8 +99,10 @@ export default function DocEditor({ docKey }: { docKey: DocKey }) {
   return (
     <div>
       <PageHeader
+        eyebrow={docKey === "settings" ? "Manage" : "Pages"}
         title={def.label}
         description={def.description}
+        info="Edit the fields below and press Save. Changes appear on the website within a few seconds. “Reset to default” brings back the original starter content."
         actions={
           <>
             <a href={viewPath} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">

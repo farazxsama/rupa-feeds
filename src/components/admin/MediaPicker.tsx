@@ -74,7 +74,7 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: "image" |
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search by file name or description"
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-pond-500 focus:outline-none focus:ring-2 focus:ring-pond-500/25"
+            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-dash-500 focus:outline-none focus:ring-2 focus:ring-dash-500/25"
           />
         </label>
         <Button variant="secondary" icon={<Upload size={16} />} loading={uploading} onClick={() => fileRef.current?.click()}>
@@ -105,7 +105,7 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: "image" |
                   onClick={() => setSelected(m.url)}
                   onDoubleClick={() => onPick(m.url)}
                   aria-pressed={active}
-                  className={`group relative block w-full overflow-hidden rounded-xl border-2 text-left transition ${active ? "border-pond-700 ring-2 ring-pond-500/30" : "border-transparent hover:border-slate-300"}`}
+                  className={`group relative block w-full overflow-hidden rounded-xl border-2 text-left transition ${active ? "border-dash-700 ring-2 ring-dash-500/30" : "border-transparent hover:border-slate-300"}`}
                 >
                   <span className="flex aspect-square items-center justify-center bg-slate-100">
                     {m.mimeType.startsWith("image/") ? (
@@ -119,7 +119,7 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: "image" |
                   </span>
                   <span className="block truncate px-2 py-1.5 text-xs text-slate-600">{m.originalName}</span>
                   {active && (
-                    <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-pond-700 text-white">
+                    <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-dash-700 text-white">
                       <Check size={14} />
                     </span>
                   )}

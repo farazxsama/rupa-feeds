@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { BillingLoginScreen } from "@/components/billing/BillingLoginScreen";
+import { LoginScreen } from "@/components/dashboard/LoginScreen";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default function BillingLoginPage() {
-  return <BillingLoginScreen />;
+  return <LoginScreen variant="billing" />;
 }

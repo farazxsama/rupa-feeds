@@ -37,7 +37,7 @@ export function ChangePassword() {
           <KeyRound size={18} aria-hidden="true" />
         </span>
         <div>
-          <h2 className="font-display text-base font-bold text-slate-900">Change password</h2>
+          <h2 className="text-base font-bold text-slate-900">Change password</h2>
           <p className="text-[13px] text-slate-500">At least 10 characters, with a letter and a number.</p>
         </div>
       </div>

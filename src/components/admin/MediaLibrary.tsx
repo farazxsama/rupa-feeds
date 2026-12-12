@@ -102,8 +102,10 @@ export default function MediaLibrary() {
   return (
     <div>
       <PageHeader
+        eyebrow="Manage"
         title="Media library"
-        description="Upload photos and videos, then pick them in any image field. JPG, PNG, WebP, GIF, AVIF, MP4 and WebM up to 8 MB."
+        description="Upload photos and videos, then pick them in any image field."
+        info="Allowed: JPG, PNG, WebP, GIF, AVIF, MP4 and WebM, up to 8 MB each. SVG files are not accepted for safety. Use wide images (about 1920 px) for page banners."
         actions={
           <Button icon={<UploadCloud size={16} />} onClick={() => fileRef.current?.click()} disabled={!!error}>
             Upload files
@@ -132,12 +134,12 @@ export default function MediaLibrary() {
             setDrag(false);
             void uploadMany(e.dataTransfer.files);
           }}
-          className={`mb-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${drag ? "border-pond-500 bg-pond-100/40" : "border-slate-300 bg-white"}`}
+          className={`mb-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors ${drag ? "border-dash-500 bg-dash-100/40" : "border-slate-300 bg-white"}`}
         >
           <UploadCloud size={26} className="text-slate-400" aria-hidden="true" />
           <p className="mt-2 text-sm text-slate-600">
             Drag files here or{" "}
-            <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-pond-700 hover:underline">
+            <button type="button" onClick={() => fileRef.current?.click()} className="font-semibold text-dash-700 hover:underline">
               browse
             </button>
           </p>
@@ -157,14 +159,14 @@ export default function MediaLibrary() {
         </Card>
       )}
 
-      <div className="mb-4 inline-flex rounded-lg border border-slate-200 bg-white p-1">
+      <div className="mb-4 inline-flex gap-1 rounded-xl bg-zinc-100 p-1">
         {(["all", "image", "video"] as const).map((k) => (
           <button
             key={k}
             type="button"
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className={`rounded-md px-3 py-1.5 text-sm font-semibold ${kind === k ? "bg-pond-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all ${kind === k ? "bg-white text-zinc-950 shadow-[0_1px_3px_rgba(0,0,0,0.1)] ring-1 ring-zinc-200/70" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             {k === "all" ? "All" : k === "image" ? "Images" : "Videos"}
           </button>
@@ -191,7 +193,7 @@ export default function MediaLibrary() {
                   setSelected(m);
                   setAlt(m.alt);
                 }}
-                className={`block w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition hover:border-pond-300 ${selected?.id === m.id ? "border-pond-700 ring-2 ring-pond-500/30" : "border-slate-200"}`}
+                className={`block w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition hover:border-dash-300 ${selected?.id === m.id ? "border-dash-700 ring-2 ring-dash-500/30" : "border-slate-200"}`}
               >
                 <span className="flex aspect-square items-center justify-center bg-slate-100">
                   {m.mimeType.startsWith("image/") ? (

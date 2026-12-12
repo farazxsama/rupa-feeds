@@ -3,7 +3,8 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronUp, Copy, Plus, Trash2 } from "lucide-react";
 import { emptyObject, type Field, type FieldErrors, type ListField, type RepeaterField } from "@/content/fields";
-import { inputCls } from "../ui";
+import { InfoTip, inputCls } from "../ui";
+import { Dropdown } from "@/components/dashboard/Dropdown";
 import { AssetField } from "./AssetField";
 
 /**
@@ -38,29 +39,38 @@ export function FieldGrid({ fields, value, onChange, path, errors }: { fields: F
   );
 }
 
+/** Field label; the field's help text sits behind an "i" icon next to it. */
 function Label({ htmlFor, field }: { htmlFor?: string; field: Field }) {
   return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-slate-800">
-      {field.label}
-      {field.required && (
-        <span className="ml-0.5 text-red-600" aria-hidden="true">
-          *
-        </span>
+    <span className="mb-1.5 flex items-center gap-1.5">
+      <label htmlFor={htmlFor} className="text-[13px] font-semibold text-slate-800">
+        {field.label}
+        {field.required && (
+          <span className="ml-0.5 text-red-600" aria-hidden="true">
+            *
+          </span>
+        )}
+      </label>
+      {field.help && (
+        <InfoTip label={`About ${field.label}`} size={14}>
+          {field.help}
+        </InfoTip>
       )}
-    </label>
+    </span>
   );
 }
 
+/** Error text, plus the help text for screen readers (sighted users get it from the info icon). */
 function Help({ id, field, error }: { id: string; field: Field; error?: string }) {
   return (
     <>
       {error && (
-        <p id={`${id}-error`} className="mt-1.5 text-sm font-medium text-red-600">
+        <p id={`${id}-error`} className="mt-1.5 text-[12.5px] font-medium text-red-600">
           {error}
         </p>
       )}
       {field.help && (
-        <p id={`${id}-help`} className="mt-1.5 text-xs leading-relaxed text-slate-500">
+        <p id={`${id}-help`} className="sr-only">
           {field.help}
         </p>
       )}
@@ -83,9 +93,15 @@ export function FieldInput({ field, value, onChange, path, errors }: Props) {
   switch (field.type) {
     case "group":
       return (
-        <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5" data-field-path={path}>
-          <legend className="px-1 text-sm font-semibold text-slate-900">{field.label}</legend>
-          {field.help && <p className="-mt-1 mb-4 text-xs text-slate-500">{field.help}</p>}
+        <fieldset className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5" data-field-path={path}>
+          <legend className="flex items-center gap-1.5 px-1 text-[13.5px] font-semibold text-slate-900">
+            {field.label}
+            {field.help && (
+              <InfoTip label={`About ${field.label}`} size={14}>
+                {field.help}
+              </InfoTip>
+            )}
+          </legend>
           {error && <p className="mb-3 text-sm font-medium text-red-600">{error}</p>}
           <FieldGrid fields={field.fields} value={(value as Record<string, unknown>) ?? {}} onChange={onChange} path={path} errors={errors} />
         </fieldset>
@@ -97,16 +113,21 @@ export function FieldInput({ field, value, onChange, path, errors }: Props) {
     case "boolean":
       return (
         <div>
-          <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-3">
-            <input
-              {...common}
-              type="checkbox"
-              checked={value === true}
-              onChange={(e) => onChange(e.target.checked)}
-              className="h-5 w-5 rounded border-slate-300 text-pond-700 focus:ring-pond-500"
-            />
-            <span className="text-sm font-semibold text-slate-800">{field.label}</span>
-          </label>
+          <span className="inline-flex items-center gap-2">
+            <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-3">
+              <input {...common} type="checkbox" role="switch" checked={value === true} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+              <span
+                aria-hidden="true"
+                className="relative h-6 w-11 flex-none rounded-full bg-slate-200 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:bg-emerald-500 peer-checked:after:left-[22px] peer-focus-visible:ring-4 peer-focus-visible:ring-emerald-500/20"
+              />
+              <span className="text-[13.5px] font-semibold text-slate-800">{field.label}</span>
+            </label>
+            {field.help && (
+              <InfoTip label={`About ${field.label}`} size={14}>
+                {field.help}
+              </InfoTip>
+            )}
+          </span>
           <Help id={id} field={field} error={error} />
         </div>
       );
@@ -114,13 +135,14 @@ export function FieldInput({ field, value, onChange, path, errors }: Props) {
       return (
         <div>
           <Label htmlFor={id} field={field} />
-          <select {...common} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} className={inputCls(!!error)}>
-            {field.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          <Dropdown
+            id={id}
+            ariaLabel={field.label}
+            value={String(value ?? "")}
+            onChange={onChange}
+            error={error ? " " : undefined}
+            options={field.options.map((o) => ({ value: String(o.value), label: o.label }))}
+          />
           <Help id={id} field={field} error={error} />
         </div>
       );
@@ -270,7 +292,7 @@ function ListInput({ field, value, onChange, path, errors }: { field: ListField;
         type="button"
         disabled={full}
         onClick={() => onChange([...value, ""])}
-        className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-pond-700 hover:bg-pond-100/60 disabled:cursor-not-allowed disabled:text-slate-400"
+        className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-dash-700 hover:bg-dash-100/60 disabled:cursor-not-allowed disabled:text-slate-400"
       >
         <Plus size={16} /> Add {label}
       </button>
@@ -373,7 +395,7 @@ function RepeaterInput({ field, value, onChange, path, errors }: { field: Repeat
           onChange([...value, emptyObject(field.fields)]);
           setOpen((s) => new Set(s).add(value.length));
         }}
-        className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-pond-700 hover:bg-pond-100/60 disabled:cursor-not-allowed disabled:text-slate-400"
+        className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-dash-700 hover:bg-dash-100/60 disabled:cursor-not-allowed disabled:text-slate-400"
       >
         <Plus size={16} /> Add {field.itemLabel}
       </button>

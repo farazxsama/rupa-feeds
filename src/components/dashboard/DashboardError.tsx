@@ -10,7 +10,7 @@ export function DashboardError({ error, reset, loginHref }: { error: Error & { d
         <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
           <AlertTriangle size={24} aria-hidden="true" />
         </span>
-        <h1 className="mt-5 font-display text-2xl font-bold text-slate-900">This page couldn&apos;t load</h1>
+        <h1 className="mt-5 text-2xl font-bold text-slate-900">This page couldn&apos;t load</h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-slate-600">
           Usually this means the database can&apos;t be reached, or it needs the latest update. If you just deployed a new version, import{" "}
           <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[13px]">database/upgrade-2026-12-billing.sql</code> in phpMyAdmin (once), then try again.

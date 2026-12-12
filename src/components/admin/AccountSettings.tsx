@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Building2, Pencil, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
+import { Building2, Pencil, ShieldCheck, Store, Trash2, UserPlus, Users } from "lucide-react";
 import { AdminApiError, api, errorMessage } from "./api";
 import { useToast } from "./Toast";
-import { Badge, Button, Card, ConfirmDialog, EmptyState, Modal, Notice, PageHeader, Skeleton, formatDate } from "./ui";
+import { Badge, Button, Card, ConfirmDialog, EmptyState, InfoTip, Modal, Notice, PageHeader, Skeleton, formatDate } from "./ui";
+import { Dropdown } from "@/components/dashboard/Dropdown";
 import { ChangePassword } from "@/components/dashboard/ChangePassword";
-import { SelectInput, TextInput } from "@/components/dashboard/inputs";
+import { TextInput } from "@/components/dashboard/inputs";
 import type { BillingBranch, BillingMeta } from "@/lib/billing/shared";
 
 type Role = "super_admin" | "staff";
@@ -109,7 +110,8 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
       <PageHeader
         eyebrow="Manage"
         title="Users & account"
-        description="Super admins manage the website and see billing for every branch. Counter staff only see the billing counter for their own branch."
+        description="Add counter staff for each branch, change roles or block access."
+        info="Super admins manage the website and see billing for every branch. Counter staff sign in at /billing/login and only see the billing counter for their own branch."
         actions={
           <Button icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => open("new")} disabled={!users}>
             Add user
@@ -119,8 +121,11 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
 
       <Card className="overflow-hidden">
         <div className="flex items-center gap-3 border-b border-slate-100 px-6 py-4">
-          <Users size={18} className="text-pond-700" aria-hidden="true" />
-          <h2 className="font-display text-base font-bold text-slate-900">People who can sign in</h2>
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+            <Users size={16} aria-hidden="true" />
+          </span>
+          <h2 className="text-[15px] font-semibold text-slate-900">People who can sign in</h2>
+          {users && <Badge tone="sky">{users.length}</Badge>}
         </div>
         {listErr ? (
           <div className="p-6">
@@ -163,11 +168,13 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
                     </td>
                     <td className="px-4 py-3.5">
                       {u.role === "super_admin" ? (
-                        <Badge tone="blue">
+                        <Badge tone="violet">
                           <ShieldCheck size={12} aria-hidden="true" /> Super admin
                         </Badge>
                       ) : (
-                        <Badge tone="slate">Counter staff</Badge>
+                        <Badge tone="teal">
+                          <Store size={12} aria-hidden="true" /> Counter staff
+                        </Badge>
                       )}
                       {!u.isActive && (
                         <span className="ml-1.5">
@@ -217,23 +224,36 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
         <form onSubmit={save} noValidate className="grid gap-4 sm:grid-cols-2">
           <TextInput label="Full name" name="fullName" value={form.fullName} onChange={(v) => setForm({ ...form, fullName: v })} error={errs.fullName} hint="Printed on bills as “Billed by”." />
           <TextInput label="Username" name="username" autoComplete="off" value={form.username} onChange={(v) => setForm({ ...form, username: v })} error={errs.username} />
-          <SelectInput label="Role" name="role" value={form.role} onChange={(v) => setForm({ ...form, role: v as Role })} error={errs.role} disabled={isSelf}>
-            <option value="staff">Counter staff (one branch, billing only)</option>
-            <option value="super_admin">Super admin (everything)</option>
-          </SelectInput>
+          <Dropdown
+            label={
+              <span className="flex items-center gap-1.5">
+                Role
+                <InfoTip label="About roles" size={14}>
+                  Counter staff: billing for one branch only, signs in at /billing/login. Super admin: the whole website, every branch and these users.
+                </InfoTip>
+              </span>
+            }
+            value={form.role}
+            onChange={(v) => setForm({ ...form, role: v as Role })}
+            error={errs.role}
+            disabled={isSelf}
+            options={[
+              { value: "staff", label: "Counter staff", hint: "One branch · billing only", icon: <Store size={16} aria-hidden="true" /> },
+              { value: "super_admin", label: "Super admin", hint: "Website + every branch + users", icon: <ShieldCheck size={16} aria-hidden="true" /> },
+            ]}
+          />
           {form.role === "staff" ? (
-            <SelectInput label="Branch" name="branchId" value={form.branchId} onChange={(v) => setForm({ ...form, branchId: v })} error={errs.branchId}>
-              <option value="">Choose a branch…</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                  {b.isActive ? "" : " (hidden on website)"}
-                </option>
-              ))}
-            </SelectInput>
+            <Dropdown
+              label="Branch"
+              placeholder="Choose a branch…"
+              value={form.branchId}
+              onChange={(v) => setForm({ ...form, branchId: v })}
+              error={errs.branchId}
+              options={branches.map((b) => ({ value: String(b.id), label: b.name, hint: b.isActive ? undefined : "Hidden on website", icon: <Building2 size={16} aria-hidden="true" /> }))}
+            />
           ) : (
             <div className="flex items-end">
-              <p className="flex items-center gap-2 rounded-xl bg-pond-100/60 px-3.5 py-2.5 text-[13px] text-pond-900">
+              <p className="flex w-full items-center gap-2 rounded-xl bg-violet-50 px-3.5 py-2.5 text-[13px] font-medium text-violet-800 ring-1 ring-inset ring-violet-100">
                 <Building2 size={15} aria-hidden="true" /> Sees all branches
               </p>
             </div>
@@ -258,9 +278,15 @@ export default function AccountSettings({ currentId }: { currentId: number }) {
           />
           <TextInput label="Repeat password" type="password" name="confirm" autoComplete="new-password" value={form.confirm} onChange={(v) => setForm({ ...form, confirm: v })} error={errs.confirm} />
           {editing !== "new" && (
-            <label className="flex items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-[13.5px] text-slate-700 sm:col-span-2">
-              <input type="checkbox" className="h-4 w-4 accent-pond-700" checked={form.isActive} disabled={isSelf} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-              Account active — untick to block sign-in without deleting the user (their bills stay).
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-3 text-[13.5px] text-slate-700 sm:col-span-2">
+              <input type="checkbox" role="switch" className="peer sr-only" checked={form.isActive} disabled={isSelf} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+              <span
+                aria-hidden="true"
+                className="relative h-6 w-11 flex-none rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:bg-emerald-500 peer-checked:after:left-[22px] peer-focus-visible:ring-4 peer-focus-visible:ring-emerald-500/20 peer-disabled:opacity-50"
+              />
+              <span>
+                <span className="font-semibold text-slate-900">Account active</span> — switch off to block sign-in without deleting the user (their bills stay).
+              </span>
             </label>
           )}
           <button type="submit" hidden aria-hidden="true" />

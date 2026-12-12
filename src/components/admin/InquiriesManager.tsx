@@ -93,10 +93,10 @@ export default function InquiriesManager() {
 
   return (
     <div>
-      <PageHeader title="Messages" description="Everything sent through the contact form. Newest first." />
+      <PageHeader eyebrow="Manage" title="Messages" description="Everything sent through the contact form. Newest first." info="Only name and phone number are required on the contact form, so some messages are just call-back requests. Mark a message as read once you have replied." />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+        <div role="tablist" className="inline-flex gap-1 rounded-xl bg-zinc-100 p-1">
           {(["all", "unread"] as const).map((f) => (
             <button
               key={f}
@@ -107,7 +107,7 @@ export default function InquiriesManager() {
                 setFilter(f);
                 setPage(1);
               }}
-              className={`rounded-md px-3 py-1.5 text-sm font-semibold ${filter === f ? "bg-pond-700 text-white" : "text-slate-600 hover:bg-slate-100"}`}
+              className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all ${filter === f ? "bg-white text-zinc-950 shadow-[0_1px_3px_rgba(0,0,0,0.1)] ring-1 ring-zinc-200/70" : "text-zinc-500 hover:text-zinc-900"}`}
             >
               {f === "all" ? "All" : "Unread"}
             </button>
@@ -121,7 +121,7 @@ export default function InquiriesManager() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, email, phone, text"
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-pond-500 focus:outline-none focus:ring-2 focus:ring-pond-500/25"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-dash-500 focus:outline-none focus:ring-2 focus:ring-dash-500/25"
           />
         </label>
       </div>
@@ -152,15 +152,15 @@ export default function InquiriesManager() {
         <Card className="overflow-hidden">
           <ul className="divide-y divide-slate-100">
             {data.items.map((m) => (
-              <li key={m.id} className={`flex items-center gap-3 px-4 py-3 ${m.isRead ? "" : "bg-pond-100/30"}`}>
-                <span className={`h-2 w-2 flex-none rounded-full ${m.isRead ? "" : "bg-pond-500"}`} aria-hidden="true" />
+              <li key={m.id} className={`flex items-center gap-3 px-4 py-3 ${m.isRead ? "" : "bg-rose-50/40"}`}>
+                <span className={`h-2 w-2 flex-none rounded-full ${m.isRead ? "" : "bg-rose-500"}`} aria-hidden="true" />
                 <button type="button" onClick={() => view(m)} className="min-w-0 flex-1 text-left">
                   <span className="flex flex-wrap items-baseline gap-x-2">
                     <span className={`truncate text-sm ${m.isRead ? "text-slate-700" : "font-semibold text-slate-900"}`}>
                       {m.firstName} {m.lastName}
                     </span>
-                    {m.subject && <Badge tone="blue">{m.subject}</Badge>}
-                    {!m.isRead && <span className="sr-only">(unread)</span>}
+                    {m.subject && <Badge tone="violet">{m.subject}</Badge>}
+                    {!m.isRead && <Badge tone="rose">New</Badge>}
                   </span>
                   <span className="mt-0.5 block truncate text-sm text-slate-500">{m.message}</span>
                 </button>
@@ -214,11 +214,11 @@ export default function InquiriesManager() {
                 Mark as {open.isRead ? "unread" : "read"}
               </Button>
               {open.email ? (
-                <a href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject || "Your message to Rupa Feeds"}`)}`} className="inline-flex items-center gap-2 rounded-xl bg-pond-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-pond-800">
+                <a href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.subject || "Your message to Rupa Feeds"}`)}`} className="inline-flex items-center gap-2 rounded-xl bg-dash-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-dash-800">
                   <Mail size={16} /> Reply by email
                 </a>
               ) : open.phone ? (
-                <a href={`tel:${open.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-2 rounded-xl bg-pond-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-pond-800">
+                <a href={`tel:${open.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-2 rounded-xl bg-dash-700 px-4 py-2.5 text-[13.5px] font-semibold text-white hover:bg-dash-800">
                   <Phone size={16} /> Call back
                 </a>
               ) : null}
@@ -230,7 +230,7 @@ export default function InquiriesManager() {
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Email</dt>
               <dd className="mt-0.5 break-all">
                 {open.email ? (
-                  <a href={`mailto:${open.email}`} className="font-medium text-pond-700 hover:underline">
+                  <a href={`mailto:${open.email}`} className="font-medium text-dash-700 hover:underline">
                     {open.email}
                   </a>
                 ) : (
@@ -242,7 +242,7 @@ export default function InquiriesManager() {
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phone</dt>
               <dd className="mt-0.5">
                 {open.phone ? (
-                  <a href={`tel:${open.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-medium text-pond-700 hover:underline">
+                  <a href={`tel:${open.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-medium text-dash-700 hover:underline">
                     <Phone size={13} /> {open.phone}
                   </a>
                 ) : (

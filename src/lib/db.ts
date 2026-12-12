@@ -134,7 +134,11 @@ export function describeDbError(e: unknown): { code: string; message: string; st
     case "ER_DATA_TOO_LONG":
       return { code: "TOO_LONG", message: "One of the values is too long to be saved.", status: 400 };
     default:
-      return { code: "DB_ERROR", message: "A database error occurred. Please try again.", status: 500 };
+      return {
+        code: "DB_ERROR",
+        message: `A database error occurred${code ? ` (${code})` : ""}. Please try again; if it keeps happening, send this message to your developer.`,
+        status: 500,
+      };
   }
 }
 

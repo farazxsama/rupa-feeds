@@ -98,8 +98,10 @@ export default function CollectionManager({ name }: { name: CollectionName }) {
   return (
     <div>
       <PageHeader
+        eyebrow="Lists"
         title={def.label}
         description={def.description}
+        info="Drag order with the arrows; the website shows items in this order. Hidden items stay saved but are not shown on the website."
         actions={
           <Button icon={<Plus size={16} />} onClick={() => setEditing({ id: null, data: null, isActive: true })} disabled={!!error}>
             Add {def.singular}
@@ -154,7 +156,7 @@ export default function CollectionManager({ name }: { name: CollectionName }) {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={`Search ${def.label.toLowerCase()}`}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-pond-500 focus:outline-none focus:ring-2 focus:ring-pond-500/25"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-dash-500 focus:outline-none focus:ring-2 focus:ring-dash-500/25"
           />
         </label>
       )}
@@ -182,7 +184,7 @@ export default function CollectionManager({ name }: { name: CollectionName }) {
                 <p className="truncate font-semibold text-slate-900">{str(d, def.titleKey) || "Untitled"}</p>
                 <p className="truncate text-sm text-slate-500">{str(d, def.subtitleKey)}</p>
               </div>
-              <Badge>Built-in</Badge>
+              <Badge tone="sky">Built-in</Badge>
             </div>
           ))}
         </Card>
@@ -199,10 +201,10 @@ export default function CollectionManager({ name }: { name: CollectionName }) {
                   {def.imageKey && <Thumb src={str(r.data, def.imageKey)} />}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <button type="button" onClick={() => setEditing({ id: r.id, data: r.data, isActive: r.isActive })} className="truncate text-left font-semibold text-slate-900 hover:text-pond-700">
+                      <button type="button" onClick={() => setEditing({ id: r.id, data: r.data, isActive: r.isActive })} className="truncate text-left font-semibold text-slate-900 hover:text-dash-700">
                         {title}
                       </button>
-                      {!r.isActive && <Badge tone="amber">Hidden</Badge>}
+                      {r.isActive ? <Badge tone="green">Live</Badge> : <Badge tone="amber">Hidden</Badge>}
                       {def.slugKey && <span className="truncate font-mono text-xs text-slate-400">/{name}/{str(r.data, def.slugKey)}</span>}
                     </div>
                     <p className="mt-0.5 line-clamp-1 text-sm text-slate-500">{str(r.data, def.subtitleKey)}</p>

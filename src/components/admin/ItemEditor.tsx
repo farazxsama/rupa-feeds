@@ -6,7 +6,7 @@ import type { CollectionName } from "@/content/types";
 import { emptyObject, type FieldErrors } from "@/content/fields";
 import { AdminApiError, api, errorMessage } from "./api";
 import { useToast } from "./Toast";
-import { Button, Modal, Notice } from "./ui";
+import { Badge, Button, Modal, Notice } from "./ui";
 import { FieldGrid } from "./fields/FieldInput";
 import { same, useFocusFirstError, useSaveShortcut } from "./useFormState";
 
@@ -77,9 +77,14 @@ export default function ItemEditor({ name, target, onClose, onSaved }: { name: C
         title={isNew ? `Add ${def.singular}` : `Edit ${def.singular}${title ? `: ${title}` : ""}`}
         footer={
           <div className="flex w-full flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-700">
-              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-pond-700 focus:ring-pond-500" />
+            <label className="inline-flex cursor-pointer items-center gap-3 text-[13.5px] font-medium text-slate-700">
+              <input type="checkbox" role="switch" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="peer sr-only" />
+              <span
+                aria-hidden="true"
+                className="relative h-6 w-11 flex-none rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-all peer-checked:bg-emerald-500 peer-checked:after:left-[22px] peer-focus-visible:ring-4 peer-focus-visible:ring-emerald-500/20"
+              />
               Visible on the website
+              {isActive ? <Badge tone="green">Live</Badge> : <Badge tone="amber">Hidden</Badge>}
             </label>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => (dirty ? setConfirmClose(true) : onClose())} disabled={saving}>
@@ -103,7 +108,7 @@ export default function ItemEditor({ name, target, onClose, onSaved }: { name: C
                   role="tab"
                   aria-selected={tab === i}
                   onClick={() => setTab(i)}
-                  className={`relative whitespace-nowrap rounded-t-lg px-3 py-2 text-sm font-semibold ${tab === i ? "text-pond-700 after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-pond-700" : "text-slate-500 hover:text-slate-800"}`}
+                  className={`relative whitespace-nowrap rounded-t-lg px-3 py-2 text-sm font-semibold ${tab === i ? "text-dash-700 after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-dash-700" : "text-slate-500 hover:text-slate-800"}`}
                 >
                   {t.label}
                   {tabErrors(i) > 0 && <span className="ml-1.5 rounded-full bg-red-100 px-1.5 text-xs text-red-700">{tabErrors(i)}</span>}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { AlertTriangle, Info, Loader2, X, XCircle } from "lucide-react";
 
 /* Small set of admin building blocks — kept in one file so every screen looks the same. */
@@ -48,12 +48,15 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function PageHeader({ title, description, actions, eyebrow }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string }) {
+export function PageHeader({ title, description, actions, eyebrow, info }: { title: string; description?: string; actions?: ReactNode; eyebrow?: string; info?: ReactNode }) {
   return (
     <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-dash-kicker">{eyebrow}</p>}
-        <h1 className="font-display text-[26px] font-bold leading-tight tracking-[-0.01em] text-slate-900">{title}</h1>
+        <h1 className="flex items-center gap-2 text-[26px] font-bold leading-tight tracking-[-0.025em] text-slate-900">
+          {title}
+          {info && <InfoTip label={`About ${title}`}>{info}</InfoTip>}
+        </h1>
         {description && <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -101,15 +104,72 @@ export function FormSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" | "amber" | "blue" | "red"; children: ReactNode }) {
+export type BadgeTone = "slate" | "green" | "amber" | "blue" | "red" | "violet" | "sky" | "rose" | "teal" | "orange";
+/** Colourful status pill. */
+export function Badge({ tone = "slate", children }: { tone?: BadgeTone; children: ReactNode }) {
   const cls = {
-    slate: "bg-slate-100 text-slate-700",
+    slate: "bg-slate-100 text-slate-700 ring-slate-500/10",
     green: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
     amber: "bg-amber-50 text-amber-800 ring-amber-600/20",
-    blue: "bg-dash-100 text-dash-700 ring-dash-700/10",
+    blue: "bg-sky-50 text-sky-700 ring-sky-600/20",
+    sky: "bg-sky-50 text-sky-700 ring-sky-600/20",
     red: "bg-red-50 text-red-700 ring-red-600/20",
+    violet: "bg-violet-50 text-violet-700 ring-violet-600/20",
+    rose: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    teal: "bg-teal-50 text-teal-700 ring-teal-600/20",
+    orange: "bg-orange-50 text-orange-700 ring-orange-600/20",
   }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ring-transparent ${cls}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${cls}`}>{children}</span>;
+}
+
+/**
+ * Small "i" button that explains something on hover, focus or tap.
+ * The text is also exposed to screen readers as the button's description.
+ */
+export function InfoTip({ children, label = "More information", align = "center", size = 15 }: { children: ReactNode; label?: string; align?: "center" | "left" | "right"; size?: number }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [open]);
+  const pos = align === "left" ? "left-0" : align === "right" ? "right-0" : "left-1/2 -translate-x-1/2";
+  return (
+    <span ref={ref} className="relative inline-flex align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen((o) => !o);
+        }}
+        className="inline-flex rounded-full text-slate-400 transition-colors hover:text-slate-700 focus-visible:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/40"
+      >
+        <Info size={size} strokeWidth={2} aria-hidden="true" />
+      </button>
+      <span
+        role="tooltip"
+        id={id}
+        className={`pointer-events-none absolute bottom-full z-50 mb-2 w-max max-w-[min(280px,80vw)] rounded-lg bg-zinc-900 px-3 py-2 text-left text-[12.5px] font-normal normal-case leading-relaxed tracking-normal text-white shadow-[0_12px_28px_-8px_rgba(0,0,0,0.4)] transition-opacity duration-150 ${pos} ${
+          open ? "opacity-100" : "invisible opacity-0"
+        }`}
+      >
+        {children}
+      </span>
+    </span>
+  );
 }
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
@@ -154,12 +214,12 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
-      className={`w-[calc(100vw-2rem)] ${width} rounded-3xl p-0 font-ui shadow-[0_30px_80px_-20px_rgba(2,2,63,0.45)] backdrop:bg-slate-950/45 backdrop:backdrop-blur-sm`}
+      className={`w-[calc(100vw-2rem)] ${width} rounded-2xl p-0 font-ui shadow-[0_30px_80px_-20px_rgba(0,0,0,0.45)] backdrop:bg-zinc-950/40 backdrop:backdrop-blur-sm`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4">
-            <h2 className="font-display text-lg font-bold tracking-[-0.01em] text-slate-900">{title}</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
             <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close">
               <X size={18} />
             </button>

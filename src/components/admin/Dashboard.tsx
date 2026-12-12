@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, FileText, Image as ImageIcon, Inbox, Layers, Mail, ReceiptText } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FileText, Image as ImageIcon, Inbox, Layers, Mail, ReceiptText } from "lucide-react";
 import { formatMoney, formatNumber, type BillingStats } from "@/lib/billing/shared";
 import { COLLECTIONS, DOCS, DOC_KEYS } from "@/content/registry";
 import type { CollectionName } from "@/content/types";
 import { api, errorMessage } from "./api";
-import { Badge, Button, Card, Notice, PageHeader, Skeleton, formatDate } from "./ui";
+import { Badge, Button, Card, InfoTip, Notice, PageHeader, Skeleton, formatDate } from "./ui";
 
 type DbStatus = { state: "not-configured"; message: string } | { state: "error"; code: string; message: string } | { state: "ready" };
 type Stats = {
@@ -42,43 +42,26 @@ export default function Dashboard({ username }: { username: string }) {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
+  const unread = stats?.inquiries.unread ?? 0;
+
   return (
     <div>
       <PageHeader
         eyebrow="Content studio"
         title={`${greeting}, ${username}`}
         description="Update the website's text, images, products and lists. Changes go live as soon as you save."
+        info="Everything on the public website comes from here. Pages hold the text of each page; Lists hold repeating items such as products and branches."
         actions={
-          <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            Open website <ArrowRight size={14} aria-hidden="true" />
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-[13.5px] font-semibold text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-inset ring-slate-200 hover:bg-slate-50"
+          >
+            Open website <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         }
       />
-
-      {billing && (
-        <Link
-          href="/billing/reports"
-          className="group mb-6 flex flex-col gap-4 overflow-hidden rounded-2xl bg-[linear-gradient(160deg,#05058c_0%,#030360_100%)] p-5 text-white shadow-[0_12px_30px_-14px_rgba(5,5,140,0.6)] sm:flex-row sm:items-center sm:justify-between sm:p-6"
-        >
-          <div className="flex items-center gap-4">
-            <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
-              <ReceiptText size={20} className="text-gold-300" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-300">Billing today · all branches</p>
-              <p className="mt-0.5 font-display text-2xl font-bold tabular-nums">{formatMoney(billing.today.amount)}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[13.5px] text-white/75">
-            <span>{formatNumber(billing.today.bills)} bills</span>
-            <span>{formatNumber(billing.today.bags)} bags</span>
-            <span>This month {formatMoney(billing.month.amount)}</span>
-            <span className="inline-flex items-center gap-1 font-semibold text-white">
-              Reports <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-            </span>
-          </div>
-        </Link>
-      )}
 
       {error && (
         <div className="mb-6">
@@ -95,18 +78,70 @@ export default function Dashboard({ username }: { username: string }) {
 
       {/* stat tiles */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat icon={<Inbox size={18} />} label="Unread messages" value={stats?.inquiries.unread} href="/admin/inquiries" loading={!data} accent={!!stats?.inquiries.unread} />
-        <Stat icon={<Mail size={18} />} label="All messages" value={stats?.inquiries.total} href="/admin/inquiries" loading={!data} />
-        <Stat icon={<Layers size={18} />} label="Products" value={stats?.collections.find((c) => c.name === "products")?.active} href="/admin/collections/products" loading={!data} />
-        <Stat icon={<ImageIcon size={18} />} label="Media files" value={stats?.media} href="/admin/media" loading={!data} />
+        <Stat
+          tone="rose"
+          icon={<Inbox size={18} />}
+          label="Unread messages"
+          info="Contact form messages you haven't opened yet."
+          value={stats?.inquiries.unread}
+          sub={unread ? "Reply soon" : "All caught up"}
+          href="/admin/inquiries"
+          loading={!data}
+        />
+        <Stat tone="sky" icon={<Mail size={18} />} label="All messages" info="Every message received through the contact form." value={stats?.inquiries.total} sub="From the contact page" href="/admin/inquiries" loading={!data} />
+        <Stat
+          tone="violet"
+          icon={<Layers size={18} />}
+          label="Products"
+          info="Products currently shown on the website. Hidden products are not counted."
+          value={stats?.collections.find((c) => c.name === "products")?.active}
+          sub="Shown on the website"
+          href="/admin/collections/products"
+          loading={!data}
+        />
+        <Stat tone="amber" icon={<ImageIcon size={18} />} label="Media files" info="Images and videos you uploaded. Use them in any page or list." value={stats?.media} sub="Images & videos" href="/admin/media" loading={!data} />
       </div>
+
+      {/* billing */}
+      {billing && (
+        <Card className="mt-6 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                <ReceiptText size={15} aria-hidden="true" />
+              </span>
+              Billing · all branches
+              <InfoTip label="About billing">Live totals from every branch counter. Staff accounts bill only for their own branch.</InfoTip>
+            </h2>
+            <Link href="/billing/reports" className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-600 hover:text-slate-950">
+              Reports <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          <dl className="grid grid-cols-2 divide-slate-100 lg:grid-cols-4 lg:divide-x">
+            {[
+              { k: "Sales today", v: formatMoney(billing.today.amount), pill: <Badge tone="green">{formatNumber(billing.today.bills)} bills</Badge> },
+              { k: "Bags today", v: formatNumber(billing.today.bags), pill: billing.today.due > 0 ? <Badge tone="amber">{formatMoney(billing.today.due)} on credit</Badge> : <Badge tone="teal">No credit</Badge> },
+              { k: "This month", v: formatMoney(billing.month.amount), pill: <Badge tone="sky">{formatNumber(billing.month.bills)} bills</Badge> },
+              { k: "Due this month", v: formatMoney(billing.month.due), pill: billing.month.due > 0 ? <Badge tone="orange">To collect</Badge> : <Badge tone="green">All collected</Badge> },
+            ].map((x) => (
+              <div key={x.k} className="px-5 py-4">
+                <dt className="text-[12.5px] font-medium text-slate-500">{x.k}</dt>
+                <dd className="mt-1 text-[22px] font-bold tabular-nums tracking-[-0.02em] text-slate-900">{x.v}</dd>
+                <dd className="mt-1.5">{x.pill}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card>
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <h2 className="font-semibold text-slate-900">Recent messages</h2>
-            <Link href="/admin/inquiries" className="text-sm font-semibold text-pond-700 hover:underline">
-              View all
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+              Recent messages {unread > 0 && <Badge tone="rose">{unread} new</Badge>}
+            </h2>
+            <Link href="/admin/inquiries" className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-600 hover:text-slate-950">
+              View all <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
           {!data ? (
@@ -119,42 +154,53 @@ export default function Dashboard({ username }: { username: string }) {
             <ul className="divide-y divide-slate-100">
               {stats.inquiries.recent.map((m) => (
                 <li key={m.id}>
-                  <Link href={`/admin/inquiries?open=${m.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
-                    <span className={`h-2 w-2 flex-none rounded-full ${m.isRead ? "bg-transparent" : "bg-pond-500"}`} aria-label={m.isRead ? undefined : "Unread"} />
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm ${m.isRead ? "text-slate-700" : "font-semibold text-slate-900"}`}>{m.name}</span>
-                      <span className="block truncate text-xs text-slate-500">{m.subject || m.email || "Call-back request"}</span>
+                  <Link href={`/admin/inquiries?open=${m.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50">
+                    <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-slate-100 text-[12.5px] font-semibold text-slate-600">
+                      {m.name.charAt(0).toUpperCase() || "?"}
                     </span>
-                    <span className="flex-none text-xs text-slate-400">{formatDate(m.createdAt)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`flex items-center gap-2 truncate text-[13.5px] ${m.isRead ? "text-slate-700" : "font-semibold text-slate-900"}`}>
+                        {m.name}
+                        {!m.isRead && <Badge tone="rose">New</Badge>}
+                      </span>
+                      <span className="block truncate text-[12.5px] text-slate-500">{m.subject || m.email || "Call-back request"}</span>
+                    </span>
+                    <span className="flex-none text-[12px] text-slate-400">{formatDate(m.createdAt)}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="px-5 py-10 text-center text-sm text-slate-500">No messages yet. Contact form submissions will appear here.</p>
+            <p className="px-5 py-10 text-center text-[13.5px] text-slate-500">No messages yet. Contact form submissions will appear here.</p>
           )}
         </Card>
 
         <Card>
-          <div className="border-b border-slate-100 px-5 py-4">
-            <h2 className="font-semibold text-slate-900">Lists</h2>
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+              Lists
+              <InfoTip label="About lists">
+                Repeating items shown on the website. &ldquo;Built-in&rdquo; means the list still uses the starter content; open it and import to start editing.
+              </InfoTip>
+            </h2>
           </div>
           <ul className="divide-y divide-slate-100">
             {(Object.keys(COLLECTIONS) as CollectionName[]).map((n) => {
               const c = stats?.collections.find((x) => x.name === n);
               return (
                 <li key={n}>
-                  <Link href={`/admin/collections/${n}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50">
-                    <span className="text-sm font-medium text-slate-800">{COLLECTIONS[n].label}</span>
+                  <Link href={`/admin/collections/${n}`} className="flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-slate-50">
+                    <span className="text-[13.5px] font-medium text-slate-800">{COLLECTIONS[n].label}</span>
                     {!data ? (
                       <Skeleton className="h-4 w-16" />
                     ) : !c ? (
                       <Badge>{COLLECTIONS[n].defaults.length} built-in</Badge>
                     ) : c.usingDefaults ? (
-                      <Badge tone="blue">{c.defaultCount} built-in</Badge>
+                      <Badge tone="sky">{c.defaultCount} built-in</Badge>
                     ) : (
-                      <span className="text-sm text-slate-500">
-                        {c.active} shown{c.total > c.active ? ` · ${c.total - c.active} hidden` : ""}
+                      <span className="flex items-center gap-1.5">
+                        <Badge tone="green">{c.active} shown</Badge>
+                        {c.total > c.active && <Badge>{c.total - c.active} hidden</Badge>}
                       </span>
                     )}
                   </Link>
@@ -165,24 +211,27 @@ export default function Dashboard({ username }: { username: string }) {
         </Card>
       </div>
 
-      <Card className="mt-6">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="font-semibold text-slate-900">Pages</h2>
+      <Card className="mt-6 overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+            Pages
+            <InfoTip label="About pages">Each page has its own text, banner and SEO (title, description, keywords for Google).</InfoTip>
+          </h2>
         </div>
-        <ul className="grid divide-y divide-slate-100 md:grid-cols-2 md:divide-y-0">
+        <ul className="grid gap-px bg-slate-100 sm:grid-cols-2 xl:grid-cols-4">
           {DOC_KEYS.map((k) => {
             const s = saved.get(k);
             return (
-              <li key={k} className="md:border-b md:border-slate-100 md:odd:border-r">
-                <Link href={`/admin/content/${k}`} className="flex items-start gap-3 px-5 py-4 hover:bg-slate-50">
-                  <FileText size={18} className="mt-0.5 flex-none text-slate-400" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-900">{DOCS[k].label}</span>
-                    <span className="mt-0.5 block text-xs text-slate-500">
-                      {s ? `Edited ${formatDate(s.updatedAt)}${s.updatedBy ? ` by ${s.updatedBy}` : ""}` : "Built-in content"}
+              <li key={k} className="bg-white">
+                <Link href={`/admin/content/${k}`} className="group flex h-full flex-col gap-2 px-5 py-4 transition-colors hover:bg-slate-50">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                      <FileText size={16} aria-hidden="true" />
                     </span>
+                    {s ? <Badge tone="violet">Edited</Badge> : <Badge>Built-in</Badge>}
                   </span>
-                  <ArrowRight size={16} className="mt-0.5 flex-none text-slate-300" aria-hidden="true" />
+                  <span className="text-[14px] font-semibold text-slate-900">{DOCS[k].label}</span>
+                  <span className="text-[12px] text-slate-500">{s ? `${formatDate(s.updatedAt)}${s.updatedBy ? ` · ${s.updatedBy}` : ""}` : "Starter content"}</span>
                 </Link>
               </li>
             );
@@ -206,15 +255,49 @@ export function DbNotice({ db }: { db: Exclude<DbStatus, { state: "ready" }> }) 
   );
 }
 
-function Stat({ icon, label, value, href, loading, accent }: { icon: React.ReactNode; label: string; value?: number; href: string; loading: boolean; accent?: boolean }) {
+const STAT_TONE = {
+  rose: "bg-rose-50 text-rose-600 ring-rose-100",
+  sky: "bg-sky-50 text-sky-600 ring-sky-100",
+  violet: "bg-violet-50 text-violet-600 ring-violet-100",
+  amber: "bg-amber-50 text-amber-600 ring-amber-100",
+};
+
+function Stat({
+  icon,
+  label,
+  value,
+  sub,
+  info,
+  href,
+  loading,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value?: number;
+  sub: string;
+  info: string;
+  href: string;
+  loading: boolean;
+  tone: keyof typeof STAT_TONE;
+}) {
   return (
-    <Link href={href} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-pond-300 hover:shadow">
+    <div className="group relative rounded-2xl bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.08)] ring-1 ring-slate-200/70 transition hover:ring-slate-300">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-600">{label}</span>
-        <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${accent ? "bg-pond-700 text-white" : "bg-pond-100 text-pond-700"}`}>{icon}</span>
+        <span className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${STAT_TONE[tone]}`}>{icon}</span>
+        <span className="relative z-10">
+          <InfoTip label={`About ${label}`} align="right">
+            {info}
+          </InfoTip>
+        </span>
       </div>
-      {loading ? <Skeleton className="mt-3 h-8 w-16" /> : <p className="mt-2 font-display text-3xl font-semibold text-slate-900">{value ?? "—"}</p>}
-    </Link>
+      <p className="mt-4 flex items-center gap-1.5 text-[13px] font-medium text-slate-500">
+        <Link href={href} className="after:absolute after:inset-0 after:rounded-2xl">
+          {label}
+        </Link>
+      </p>
+      {loading ? <Skeleton className="mt-2 h-8 w-16" /> : <p className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900">{value ?? "—"}</p>}
+      <p className="mt-1 text-[12px] text-slate-400">{sub}</p>
+    </div>
   );
 }
-

@@ -57,7 +57,7 @@ export default function LoginForm({ variant = "admin" }: { variant?: "admin" | "
     }
   };
 
-  const bare = variant === "billing";
+  const bare = true; // both login screens supply their own logo/frame
   return (
     <div className="w-full max-w-[420px]">
       <div className={bare ? "mb-7" : "mb-8"}>
@@ -66,8 +66,8 @@ export default function LoginForm({ variant = "admin" }: { variant?: "admin" | "
           <img src="/img/rupa-logo.png" alt="" className="h-14 w-auto lg:hidden" />
         )}
         <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] text-dash-kicker ${bare ? "" : "mt-5 lg:mt-0"}`}>{variant === "billing" ? "Billing counter" : "Content studio"}</p>
-        <h1 className={`mt-2 font-bold leading-tight text-slate-900 ${bare ? "text-[30px] tracking-[-0.025em]" : "font-display text-[28px] tracking-[-0.02em]"}`}>
-          {setup ? "Create the super admin" : bare ? "Sign in to the counter" : "Welcome back"}
+        <h1 className={`mt-2 font-bold leading-tight text-slate-900 ${bare ? "text-[30px] tracking-[-0.025em]" : "text-[28px] tracking-[-0.02em]"}`}>
+          {setup ? "Create the super admin" : variant === "billing" ? "Sign in to the counter" : "Sign in to the studio"}
         </h1>
         <p className="mt-2 text-[14.5px] leading-relaxed text-slate-500">
           {setup

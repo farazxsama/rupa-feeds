@@ -558,7 +558,7 @@ export async function searchCustomers(user: AppUser, rawQ: string, opts: { limit
       params.push(phone);
     } else having.push("COUNT(s.id) > 0");
   } else if (scope) having.push("COUNT(s.id) > 0");
-  if (opts.dueOnly) having.push("due > 0");
+  if (opts.dueOnly) having.push("COALESCE(SUM(GREATEST(s.total - s.amount_paid, 0)), 0) > 0");
 
   const rows = await query<CustomerDbRow>(
     `SELECT ${CUSTOMER_AGG}
@@ -566,7 +566,7 @@ export async function searchCustomers(user: AppUser, rawQ: string, opts: { limit
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
      GROUP BY c.id
      ${having.length ? `HAVING ${having.join(" AND ")}` : ""}
-     ORDER BY (c.phone = ?) DESC, last_purchase IS NULL, last_purchase DESC, c.name
+     ORDER BY (c.phone = ?) DESC, MAX(s.sale_date) IS NULL, MAX(s.sale_date) DESC, c.name
      LIMIT ?`,
     [...params, phone, limit]
   );
@@ -648,13 +648,13 @@ export async function billingStats(user: AppUser, branch?: string): Promise<Bill
       ? query<TotalsRow & { branch_id: number; branch_name: string }>(
           `SELECT br.id AS branch_id, br.title AS branch_name, ${TOTALS_SQL}
            FROM branches br LEFT JOIN sales s ON s.branch_id = br.id AND s.sale_date >= ?
-           GROUP BY br.id ORDER BY amount DESC, br.sort_order`,
+           GROUP BY br.id, br.title, br.sort_order ORDER BY COALESCE(SUM(s.total), 0) DESC, br.sort_order`,
           [monthStart]
         )
       : Promise.resolve([]),
     query<RowDataPacket & { product_name: string; bags: string; amount: string }>(
       `SELECT i.product_name, SUM(i.bags) AS bags, SUM(i.amount) AS amount FROM sale_items i JOIN sales s ON s.id = i.sale_id
-       WHERE s.sale_date >= ?${b} GROUP BY i.product_name ORDER BY bags DESC LIMIT 6`,
+       WHERE s.sale_date >= ?${b} GROUP BY i.product_name ORDER BY SUM(i.bags) DESC LIMIT 6`,
       [monthStart, ...bp]
     ),
     query<RowDataPacket & { d: string; amount: string; bags: string }>(
@@ -669,7 +669,7 @@ export async function billingStats(user: AppUser, branch?: string): Promise<Bill
     ),
     query<RowDataPacket & { id: number; name: string; phone: string; due: string }>(
       `SELECT c.id, c.name, c.phone, SUM(s.total - s.amount_paid) AS due FROM sales s JOIN customers c ON c.id = s.customer_id
-       WHERE s.amount_paid < s.total${b} GROUP BY c.id ORDER BY due DESC LIMIT 6`,
+       WHERE s.amount_paid < s.total${b} GROUP BY c.id, c.name, c.phone ORDER BY SUM(s.total - s.amount_paid) DESC LIMIT 6`,
       bp
     ),
   ]);
