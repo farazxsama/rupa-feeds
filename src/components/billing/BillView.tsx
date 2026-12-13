@@ -1,30 +1,39 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, HandCoins, Pencil, Printer, Repeat2, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, HandCoins, Hash, Pencil, Percent, Printer, Repeat2, Trash2, UserRound } from "lucide-react";
 import { AdminApiError, api, errorMessage } from "@/components/admin/api";
 import { useToast } from "@/components/admin/Toast";
-import { Badge, Button, Card, ConfirmDialog, FormSkeleton, Modal, Notice } from "@/components/admin/ui";
+import { Badge, Button, Card, ConfirmDialog, FormSkeleton, InfoTip, Modal, Notice } from "@/components/admin/ui";
 import { TextInput } from "@/components/dashboard/inputs";
 import { useBillingMeta } from "./useBillingMeta";
-import { formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type Sale } from "@/lib/billing/shared";
+import { BillDocument } from "./BillDocument";
+import { PaymentModal, type PaymentDraft } from "./PaymentModal";
+import { LedgerTable } from "./LedgerTable";
+import { downloadPdf } from "./pdf";
+import { BRANDS, formatDay, formatMoney, formatPhone, type Sale } from "@/lib/billing/shared";
 
-/** One bill: printable invoice + actions (print, edit, record payment, repeat, delete). */
+/** One bill: printable / downloadable bill of supply + actions + payment and interest ledger. */
 export default function BillView({ id, autoPrint }: { id: number; autoPrint?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const { meta } = useBillingMeta();
   const [sale, setSale] = useState<Sale | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [payOpen, setPayOpen] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [payErr, setPayErr] = useState<string | undefined>();
-  const [payBusy, setPayBusy] = useState(false);
+  const [payment, setPayment] = useState<PaymentDraft | null>(null);
   const [delOpen, setDelOpen] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
+  const [delPayment, setDelPayment] = useState<number | null>(null);
+  const [noOpen, setNoOpen] = useState(false);
+  const [billNo, setBillNo] = useState("");
+  const [noErr, setNoErr] = useState<string | undefined>();
+  const [noBusy, setNoBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const printed = useRef(false);
+  const docRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -41,24 +50,9 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
   useEffect(() => {
     if (autoPrint && sale && meta && !printed.current) {
       printed.current = true;
-      setTimeout(() => window.print(), 300);
+      setTimeout(() => window.print(), 400);
     }
   }, [autoPrint, sale, meta]);
-
-  const pay = async () => {
-    setPayBusy(true);
-    setPayErr(undefined);
-    try {
-      setSale(await api<Sale>(`/api/billing/sales/${id}/payment`, { method: "POST", body: { amount } }));
-      toast.success("Payment recorded");
-      setPayOpen(false);
-      setAmount("");
-    } catch (e) {
-      setPayErr(e instanceof AdminApiError ? e.fields.amount || e.message : errorMessage(e));
-    } finally {
-      setPayBusy(false);
-    }
-  };
 
   const remove = async () => {
     setDelBusy(true);
@@ -72,6 +66,44 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
     }
   };
 
+  const removePayment = async () => {
+    if (!delPayment) return;
+    try {
+      setSale(await api<Sale>(`/api/billing/payments/${delPayment}`, { method: "DELETE" }));
+      toast.success("Payment removed");
+    } catch (e) {
+      toast.error("Not removed", errorMessage(e));
+    } finally {
+      setDelPayment(null);
+    }
+  };
+
+  const saveBillNo = async () => {
+    setNoBusy(true);
+    setNoErr(undefined);
+    try {
+      setSale(await api<Sale>(`/api/billing/sales/${id}`, { method: "PATCH", body: { billNo } }));
+      toast.success("Bill number changed");
+      setNoOpen(false);
+    } catch (e) {
+      setNoErr(e instanceof AdminApiError ? e.fields.billNo || e.message : errorMessage(e));
+    } finally {
+      setNoBusy(false);
+    }
+  };
+
+  const download = async () => {
+    if (!docRef.current || !sale) return;
+    setPdfBusy(true);
+    try {
+      await downloadPdf(docRef.current, `${sale.billNo.replace(/[^\w.-]+/g, "_")}.pdf`);
+    } catch (e) {
+      toast.error("Couldn't create the PDF", e instanceof Error ? e.message : "Please use Print → Save as PDF instead.");
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   if (error) {
     return (
       <Notice tone="error" title="Couldn't open this bill" action={<Link href="/billing/sales" className="text-sm font-semibold underline">Back to bills</Link>}>
@@ -79,25 +111,27 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
       </Notice>
     );
   }
-  if (!sale) return <FormSkeleton rows={4} />;
+  if (!sale || !meta) return <FormSkeleton rows={4} />;
 
-  const branch = meta?.branches.find((b) => b.id === sale.branchId);
-  const isSuper = meta?.user.role === "super_admin";
+  const branch = meta.branches.find((b) => b.id === sale.branchId);
+  const isSuper = meta.user.role === "super_admin";
+  const c = sale.credit;
+  const hasLedger = c.credit > 0 || sale.payments.length > 0;
 
   return (
-    <div className="mx-auto max-w-[860px]">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <div className="mx-auto max-w-[880px]">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/billing/sales" className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900">
           <ArrowLeft size={16} aria-hidden="true" /> All bills
         </Link>
         <div className="flex flex-wrap gap-2">
-          {sale.due > 0 && (
-            <Button variant="secondary" icon={<HandCoins size={16} aria-hidden="true" />} onClick={() => setPayOpen(true)}>
+          {c.outstanding > 0 && (
+            <Button variant="secondary" icon={<HandCoins size={16} aria-hidden="true" />} onClick={() => setPayment({ amount: "", paidOn: meta.today, mode: "cash", note: "" })}>
               Record payment
             </Button>
           )}
           <Button variant="secondary" icon={<Repeat2 size={16} aria-hidden="true" />} onClick={() => router.push(`/billing?repeat=${sale.id}`)}>
-            Repeat bill
+            Repeat
           </Button>
           <Button variant="secondary" icon={<Pencil size={15} aria-hidden="true" />} onClick={() => router.push(`/billing/sales/${sale.id}/edit`)}>
             Edit
@@ -107,146 +141,128 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
               Delete
             </Button>
           )}
+          <Button variant="secondary" loading={pdfBusy} icon={<Download size={16} aria-hidden="true" />} onClick={() => void download()}>
+            Download PDF
+          </Button>
           <Button icon={<Printer size={16} aria-hidden="true" />} onClick={() => window.print()}>
-            Print bill
+            Print
           </Button>
         </div>
       </div>
 
+      {/* quick facts (screen only) */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-white px-4 py-3 text-[13px] text-slate-600 ring-1 ring-slate-200/80 print:hidden">
+        <Link href={`/billing/customers/${sale.customerId}`} className="flex items-center gap-2.5 font-semibold text-slate-900 hover:text-dash-700">
+          {sale.customerPhoto ? (
+            <img src={sale.customerPhoto} alt="" className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-200" />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <UserRound size={17} aria-hidden="true" />
+            </span>
+          )}
+          <span>
+            {sale.customerName}
+            <span className="block text-[12px] font-normal text-slate-500">{sale.customerPhone ? formatPhone(sale.customerPhone) : "No phone"}</span>
+          </span>
+        </Link>
+        <Badge tone={sale.brand === "rk" ? "orange" : "teal"}>{BRANDS.find((b) => b.value === sale.brand)?.label}</Badge>
+        {sale.paymentMode === "credit" && <Badge tone="violet">Credit{sale.interestRate > 0 ? ` · ${sale.interestRate}%/month` : ""}</Badge>}
+        {c.outstanding > 0 ? <Badge tone="amber">Due {formatMoney(c.outstanding)}</Badge> : <Badge tone="green">Paid in full</Badge>}
+        <button
+          type="button"
+          onClick={() => {
+            setBillNo(sale.billNo);
+            setNoErr(undefined);
+            setNoOpen(true);
+          }}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        >
+          <Hash size={14} aria-hidden="true" /> Change bill no.
+        </button>
+      </div>
+
       <Card className="overflow-hidden print:rounded-none print:shadow-none print:ring-0">
-        {/* letterhead */}
-        <div className="flex flex-wrap items-start justify-between gap-6 border-b border-slate-200 bg-zinc-50/60 px-8 py-7 text-zinc-950 print:bg-white">
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/img/rupa-logo.png" alt="Rupa Feeds" className="h-14 w-auto" />
-            <div>
-              <p className="font-display text-xl font-bold tracking-[0.12em]">RUPA FEEDS</p>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-600">Best Feed, Best Growth</p>
-              {branch && (
-                <p className="mt-2 max-w-xs text-[12.5px] leading-snug text-zinc-500">
-                  {branch.name}
-                  {branch.address && <> · {branch.address}</>}
-                  {branch.phone && <> · {branch.phone}</>}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">Bill</p>
-            <p className="font-display text-2xl font-bold">{sale.billNo}</p>
-            <p className="mt-1 text-[13px] text-zinc-500">{formatDay(sale.saleDate)}</p>
-          </div>
-        </div>
-
-        <div className="space-y-7 px-8 py-7">
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Billed to</p>
-              <p className="mt-1 text-[16px] font-semibold text-slate-900">
-                <Link href={`/billing/customers/${sale.customerId}`} className="hover:underline print:no-underline">
-                  {sale.customerName}
-                </Link>
-              </p>
-              <p className="text-[14px] text-slate-600">{formatPhone(sale.customerPhone)}</p>
-              {sale.customerVillage && <p className="text-[14px] text-slate-600">{sale.customerVillage}</p>}
-            </div>
-            <div className="sm:text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Payment</p>
-              <p className="mt-1 text-[15px] font-semibold text-slate-900">{paymentLabel(sale.paymentMode)}</p>
-              {sale.paymentRef && <p className="text-[13px] text-slate-500">Ref: {sale.paymentRef}</p>}
-              {sale.vehicleNo && <p className="text-[13px] text-slate-500">Vehicle: {sale.vehicleNo}</p>}
-              <div className="mt-2 sm:flex sm:justify-end">
-                {sale.due > 0 ? <Badge tone="amber">Balance due {formatMoney(sale.due)}</Badge> : <Badge tone="green">Paid in full</Badge>}
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[520px] text-[14px]">
-              <thead>
-                <tr className="border-y border-slate-200 text-left text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  <th className="py-2.5 pr-3">#</th>
-                  <th className="py-2.5 pr-3">Feed</th>
-                  <th className="py-2.5 pr-3 text-right">Bag</th>
-                  <th className="py-2.5 pr-3 text-right">Bags</th>
-                  <th className="py-2.5 pr-3 text-right">Rate</th>
-                  <th className="py-2.5 text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {sale.items.map((it, i) => (
-                  <tr key={i}>
-                    <td className="py-3 pr-3 text-slate-400">{i + 1}</td>
-                    <td className="py-3 pr-3 font-medium text-slate-900">{it.productName}</td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-600">{it.bagSizeKg ? `${it.bagSizeKg} kg` : "—"}</td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-900">{formatNumber(it.bags)}</td>
-                    <td className="py-3 pr-3 text-right tabular-nums text-slate-600">{formatMoney(it.rate)}</td>
-                    <td className="py-3 text-right font-semibold tabular-nums text-slate-900">{formatMoney(it.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-            <div className="max-w-sm text-[13px] text-slate-500">
-              {sale.notes && (
-                <p className="mb-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-slate-700">
-                  <span className="font-semibold">Note:</span> {sale.notes}
-                </p>
-              )}
-              <p>
-                Billed by {sale.createdByName || "—"}
-                {sale.updatedByName && sale.updatedByName !== sale.createdByName && <> · edited by {sale.updatedByName}</>}
-              </p>
-            </div>
-            <dl className="w-full space-y-2 text-[14px] sm:w-72">
-              <div className="flex justify-between text-slate-600">
-                <dt>Total bags</dt>
-                <dd className="tabular-nums">{formatNumber(sale.totalBags)}</dd>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <dt>Subtotal</dt>
-                <dd className="tabular-nums">{formatMoney(sale.subtotal)}</dd>
-              </div>
-              {sale.discount > 0 && (
-                <div className="flex justify-between text-slate-600">
-                  <dt>Discount</dt>
-                  <dd className="tabular-nums">− {formatMoney(sale.discount)}</dd>
-                </div>
-              )}
-              <div className="flex justify-between border-t border-slate-200 pt-2.5 text-[17px] font-bold text-slate-900">
-                <dt>Total</dt>
-                <dd className="tabular-nums">{formatMoney(sale.total)}</dd>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <dt>Paid</dt>
-                <dd className="tabular-nums">{formatMoney(sale.amountPaid)}</dd>
-              </div>
-              {sale.due > 0 && (
-                <div className="flex justify-between font-semibold text-amber-700">
-                  <dt>Balance due</dt>
-                  <dd className="tabular-nums">{formatMoney(sale.due)}</dd>
-                </div>
-              )}
-            </dl>
-          </div>
-
-          <p className="border-t border-dashed border-slate-200 pt-5 text-center text-[12.5px] text-slate-400">Thank you for choosing Rupa Feeds.</p>
-        </div>
+        <BillDocument ref={docRef} sale={sale} branch={branch} settings={meta.settings} />
       </Card>
 
+      <p className="mt-3 text-center text-[12px] text-slate-400 print:hidden">
+        Billed by {sale.createdByName || "—"}
+        {sale.updatedByName && sale.updatedByName !== sale.createdByName && <> · last change by {sale.updatedByName}</>}
+      </p>
+
+      {hasLedger && (
+        <Card className="mt-6 overflow-hidden print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
+              <Percent size={16} className="text-dash-700" aria-hidden="true" /> Payments & interest
+              <InfoTip label="How interest works">
+                Interest is added at the end of each monthly anniversary of the bill date, on the balance (principal) still unpaid that day — a payment made by that day avoids it. A payment first
+                clears interest, then the balance. Editing a payment or the bill recalculates everything.
+              </InfoTip>
+            </h2>
+            {c.nextInterestOn && <span className="text-[12.5px] text-slate-500">Next interest on {formatDay(c.nextInterestOn)}</span>}
+          </div>
+          <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4">
+            {[
+              { label: "On credit", value: formatMoney(c.credit) },
+              { label: "Interest charged", value: formatMoney(c.interestCharged), sub: sale.interestRate ? `${sale.interestRate}% per month` : "No interest" },
+              { label: "Received later", value: formatMoney(c.paymentsTotal), sub: `${sale.payments.length} payment${sale.payments.length === 1 ? "" : "s"}` },
+              { label: "Outstanding", value: formatMoney(c.outstanding), warn: c.outstanding > 0, sub: c.interestDue > 0 ? `incl. ${formatMoney(c.interestDue)} interest` : undefined },
+            ].map((t) => (
+              <div key={t.label} className={`px-5 py-4 ${t.warn ? "bg-amber-50" : "bg-white"}`}>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">{t.label}</p>
+                <p className={`mt-1 text-[19px] font-bold tabular-nums ${t.warn ? "text-amber-800" : "text-slate-900"}`}>{t.value}</p>
+                {t.sub && <p className="text-[12px] text-slate-500">{t.sub}</p>}
+              </div>
+            ))}
+          </div>
+          <LedgerTable
+            entries={c.entries}
+            payments={sale.payments}
+            canDelete={isSuper}
+            onEdit={(p) => setPayment({ id: p.id, amount: String(p.amount), paidOn: p.paidOn, mode: p.mode, note: p.note })}
+            onDelete={(pid) => setDelPayment(pid)}
+          />
+        </Card>
+      )}
+
+      <PaymentModal
+        draft={payment}
+        onClose={() => setPayment(null)}
+        today={meta.today}
+        minDate={sale.saleDate}
+        context={
+          payment?.id ? (
+            <>Change the amount, date or mode of this payment. Interest and the balance are recalculated.</>
+          ) : (
+            <>
+              Outstanding on {sale.billNo}: <strong className="text-slate-900">{formatMoney(c.outstanding)}</strong>
+              {c.interestDue > 0 && <> (incl. {formatMoney(c.interestDue)} interest)</>}
+            </>
+          )
+        }
+        fullAmount={payment?.id ? undefined : c.outstanding}
+        onSave={async (d) => {
+          const body = { amount: d.amount, paidOn: d.paidOn, mode: d.mode, note: d.note };
+          const next = d.id
+            ? await api<Sale>(`/api/billing/payments/${d.id}`, { method: "PUT", body })
+            : await api<Sale>(`/api/billing/sales/${id}/payment`, { method: "POST", body });
+          setSale(next);
+          toast.success(d.id ? "Payment updated" : "Payment recorded");
+        }}
+      />
+
       <Modal
-        open={payOpen}
-        onClose={() => !payBusy && setPayOpen(false)}
-        title="Record a payment"
+        open={noOpen}
+        onClose={() => !noBusy && setNoOpen(false)}
+        title="Change bill number"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setPayOpen(false)} disabled={payBusy}>
+            <Button variant="secondary" onClick={() => setNoOpen(false)} disabled={noBusy}>
               Cancel
             </Button>
-            <Button onClick={() => void pay()} loading={payBusy}>
-              Save payment
+            <Button onClick={() => void saveBillNo()} loading={noBusy}>
+              Save
             </Button>
           </>
         }
@@ -254,17 +270,10 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void pay();
+            void saveBillNo();
           }}
-          className="space-y-4"
         >
-          <p className="text-[14px] text-slate-600">
-            Balance due on {sale.billNo}: <strong className="text-slate-900">{formatMoney(sale.due)}</strong>
-          </p>
-          <TextInput label="Amount received" name="amount" inputMode="decimal" prefix="₹" autoFocus value={amount} onChange={(v) => setAmount(v.replace(/[^\d.]/g, ""))} error={payErr} />
-          <button type="button" className="text-[13px] font-semibold text-dash-700 hover:underline" onClick={() => setAmount(String(sale.due))}>
-            Full balance ({formatMoney(sale.due)})
-          </button>
+          <TextInput label="Bill number" name="billNo" autoFocus value={billNo} onChange={(v) => setBillNo(v.replace(/\s+/g, ""))} maxLength={32} error={noErr} hint="Letters, numbers, - / _ and . — must be different from every other bill." />
         </form>
       </Modal>
 
@@ -276,9 +285,16 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
         onConfirm={() => void remove()}
         body={
           <>
-            Bill <strong>{sale.billNo}</strong> for {sale.customerName} ({formatMoney(sale.total)}) will be removed from sales and reports. This can't be undone.
+            Bill <strong>{sale.billNo}</strong> for {sale.customerName} ({formatMoney(sale.total)}) will be removed from sales and reports, with its payments. The bags go back into stock. This can&apos;t be undone.
           </>
         }
+      />
+      <ConfirmDialog
+        open={delPayment !== null}
+        title="Remove this payment?"
+        onClose={() => setDelPayment(null)}
+        onConfirm={() => void removePayment()}
+        body={<>The balance and interest of {sale.billNo} will be recalculated without it.</>}
       />
     </div>
   );

@@ -167,12 +167,13 @@ CREATE TABLE IF NOT EXISTS `media` (
 -- Branches). A branch that has bills cannot be deleted.
 -- =====================================================================
 
--- One row per customer, identified by phone number (digits only).
+-- One row per customer, identified by phone number (digits only) when there is one.
 CREATE TABLE IF NOT EXISTS `customers` (
   `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `name`       VARCHAR(120) NOT NULL,
-  `phone`      VARCHAR(20)  NOT NULL,
+  `phone`      VARCHAR(20)  NULL,
   `village`    VARCHAR(160) NOT NULL DEFAULT '',
+  `photo`      VARCHAR(255) NOT NULL DEFAULT '',
   `notes`      VARCHAR(500) NOT NULL DEFAULT '',
   `created_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -185,17 +186,21 @@ CREATE TABLE IF NOT EXISTS `customers` (
 CREATE TABLE IF NOT EXISTS `sales` (
   `id`              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   `bill_no`         VARCHAR(32)   NOT NULL,
+  `brand`           VARCHAR(10)   NOT NULL DEFAULT 'rupa',
   `branch_id`       INT UNSIGNED  NOT NULL,
   `customer_id`     INT UNSIGNED  NOT NULL,
   `customer_name`   VARCHAR(120)  NOT NULL,
   `customer_phone`  VARCHAR(20)   NOT NULL,
   `customer_village` VARCHAR(160) NOT NULL DEFAULT '',
+  `customer_photo`  VARCHAR(255)  NOT NULL DEFAULT '',
   `sale_date`       DATE          NOT NULL,
   `total_bags`      INT UNSIGNED  NOT NULL DEFAULT 0,
   `subtotal`        DECIMAL(12,2) NOT NULL DEFAULT 0,
   `discount`        DECIMAL(12,2) NOT NULL DEFAULT 0,
   `total`           DECIMAL(12,2) NOT NULL DEFAULT 0,
   `amount_paid`     DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `initial_paid`    DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `interest_rate`   DECIMAL(5,2)  NOT NULL DEFAULT 0,
   `payment_mode`    VARCHAR(20)   NOT NULL,
   `payment_ref`     VARCHAR(64)   NOT NULL DEFAULT '',
   `vehicle_no`      VARCHAR(20)   NOT NULL DEFAULT '',
@@ -214,10 +219,26 @@ CREATE TABLE IF NOT EXISTS `sales` (
   CONSTRAINT `fk_sales_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Feed types the super admin manages (Floating / Sinking / Polyculture → types).
+CREATE TABLE IF NOT EXISTS `billing_products` (
+  `id`          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `category`    VARCHAR(60)   NOT NULL,
+  `type_name`   VARCHAR(80)   NOT NULL,
+  `bag_size_kg` DECIMAL(7,2)  NULL,
+  `rate`        DECIMAL(10,2) NOT NULL DEFAULT 0,
+  `is_active`   TINYINT(1)    NOT NULL DEFAULT 1,
+  `sort_order`  INT           NOT NULL DEFAULT 0,
+  `created_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_billing_products_name` (`category`, `type_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Lines of a bill (feed, number of bags, rate).
 CREATE TABLE IF NOT EXISTS `sale_items` (
   `id`           INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   `sale_id`      INT UNSIGNED  NOT NULL,
+  `product_id`   INT UNSIGNED  NULL,
   `product_name` VARCHAR(120)  NOT NULL,
   `bag_size_kg`  DECIMAL(7,2)  NULL,
   `bags`         INT UNSIGNED  NOT NULL,
@@ -227,13 +248,51 @@ CREATE TABLE IF NOT EXISTS `sale_items` (
   PRIMARY KEY (`id`),
   KEY `idx_sale_items_sale` (`sale_id`, `sort_order`),
   KEY `idx_sale_items_product` (`product_name`),
-  CONSTRAINT `fk_sale_items_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE
+  KEY `idx_sale_items_product_id` (`product_id`),
+  CONSTRAINT `fk_sale_items_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sale_items_product` FOREIGN KEY (`product_id`) REFERENCES `billing_products` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Running bill number per branch and year (RF<branch>-<year>-00001).
+-- Running bill number per brand, branch and year (RF<branch>-<year>-00001 / RK…).
 CREATE TABLE IF NOT EXISTS `bill_counters` (
+  `brand`     VARCHAR(10)  NOT NULL DEFAULT 'rupa',
   `branch_id` INT UNSIGNED NOT NULL,
   `year`      SMALLINT     NOT NULL,
   `last_no`   INT UNSIGNED NOT NULL DEFAULT 0,
-  PRIMARY KEY (`branch_id`, `year`)
+  PRIMARY KEY (`brand`, `branch_id`, `year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Stock received / corrected per branch. Stock in hand = these moves − bags sold.
+CREATE TABLE IF NOT EXISTS `stock_moves` (
+  `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `branch_id`       INT UNSIGNED NOT NULL,
+  `product_id`      INT UNSIGNED NOT NULL,
+  `qty`             INT          NOT NULL,
+  `kind`            VARCHAR(10)  NOT NULL DEFAULT 'in',
+  `note`            VARCHAR(255) NOT NULL DEFAULT '',
+  `moved_on`        DATE         NOT NULL,
+  `created_by_name` VARCHAR(100) NOT NULL DEFAULT '',
+  `created_at`      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_stock_moves_branch` (`branch_id`, `product_id`),
+  KEY `idx_stock_moves_product` (`product_id`),
+  CONSTRAINT `fk_stock_moves_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT,
+  CONSTRAINT `fk_stock_moves_product` FOREIGN KEY (`product_id`) REFERENCES `billing_products` (`id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Money received after the bill was made (part / full payments of a balance or credit).
+CREATE TABLE IF NOT EXISTS `sale_payments` (
+  `id`              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  `sale_id`         INT UNSIGNED  NOT NULL,
+  `amount`          DECIMAL(12,2) NOT NULL,
+  `paid_on`         DATE          NOT NULL,
+  `mode`            VARCHAR(20)   NOT NULL DEFAULT 'cash',
+  `note`            VARCHAR(255)  NOT NULL DEFAULT '',
+  `created_by_name` VARCHAR(100)  NOT NULL DEFAULT '',
+  `updated_by_name` VARCHAR(100)  NOT NULL DEFAULT '',
+  `created_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_sale_payments_sale` (`sale_id`, `paid_on`),
+  CONSTRAINT `fk_sale_payments_sale` FOREIGN KEY (`sale_id`) REFERENCES `sales` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

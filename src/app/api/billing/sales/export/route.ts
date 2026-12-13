@@ -17,9 +17,9 @@ export async function GET(req: Request) {
     const user = await requireUser();
     const f = Object.fromEntries(new URL(req.url).searchParams) as SaleFilters;
     const rows = await exportSales(user, f);
-    const head = ["Bill no", "Date", "Branch", "Customer", "Phone", "Village", "Items", "Bags", "Subtotal", "Discount", "Total", "Paid", "Due", "Payment", "Reference", "Vehicle", "Notes", "Billed by"];
+    const head = ["Bill no", "Brand", "Date", "Branch", "Customer", "Phone", "Village", "Items", "Bags", "Subtotal", "Discount", "Total", "Paid", "Due (principal)", "Payment", "Interest %/month", "Reference", "Vehicle", "Notes", "Billed by"];
     const lines = rows.map((r) =>
-      [r.billNo, r.saleDate, r.branchName, r.customerName, r.customerPhone, r.customerVillage, r.itemsSummary, r.totalBags, r.subtotal, r.discount, r.total, r.amountPaid, r.due, paymentLabel(r.paymentMode), r.paymentRef, r.vehicleNo, r.notes, r.createdByName]
+      [r.billNo, r.brand === "rk" ? "RK Feeds" : "Rupa Feeds", r.saleDate, r.branchName, r.customerName, r.customerPhone, r.customerVillage, r.itemsSummary, r.totalBags, r.subtotal, r.discount, r.total, r.amountPaid, r.due, paymentLabel(r.paymentMode), r.interestRate || "", r.paymentRef, r.vehicleNo, r.notes, r.createdByName]
         .map(cell)
         .join(",")
     );

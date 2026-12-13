@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeftRight, BarChart3, ExternalLink, KeyRound, LogOut, Menu, Plus, ScrollText, Store, Users, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Boxes, ExternalLink, KeyRound, LogOut, Menu, Plus, ScrollText, Store, Users, X, type LucideIcon } from "lucide-react";
 import { api } from "@/components/admin/api";
 import { ToastProvider } from "@/components/admin/Toast";
 import { formatMoney, formatNumber, type BillingStats } from "@/lib/billing/shared";
@@ -13,6 +13,7 @@ type NavLink = { href: string; label: string; icon: LucideIcon; exact?: boolean 
 const NAV: NavLink[] = [
   { href: "/billing/sales", label: "Bills & sales", icon: ScrollText },
   { href: "/billing/customers", label: "Customers", icon: Users },
+  { href: "/billing/stock", label: "Stock", icon: Boxes },
   { href: "/billing/reports", label: "Reports", icon: BarChart3 },
 ];
 const ME: NavLink[] = [{ href: "/billing/account", label: "Change password", icon: KeyRound }];
@@ -22,6 +23,7 @@ const TITLES: [string, string][] = [
   ["/billing/sales", "Bills & sales"],
   ["/billing/customers/", "Customer"],
   ["/billing/customers", "Customers"],
+  ["/billing/stock", "Stock"],
   ["/billing/reports", "Reports"],
   ["/billing/account", "Change password"],
   ["/billing", "New bill"],

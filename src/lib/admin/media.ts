@@ -75,7 +75,7 @@ export async function listMedia(kind: "all" | "image" | "video" = "all") {
   return rows.map(toItem);
 }
 
-export async function saveUpload(file: File, alt: string): Promise<MediaItem> {
+export async function saveUpload(file: File, alt: string, opts: { imagesOnly?: boolean; maxBytes?: number } = {}): Promise<MediaItem> {
   if (file.size === 0) throw new ApiError(400, "EMPTY_FILE", "The selected file is empty.");
   if (file.size > MAX_UPLOAD_BYTES) {
     throw new ApiError(413, "TOO_LARGE", `“${file.name}” is ${(file.size / 1048576).toFixed(1)} MB; the limit is ${MAX_UPLOAD_BYTES / 1048576} MB.`);
@@ -84,6 +84,12 @@ export async function saveUpload(file: File, alt: string): Promise<MediaItem> {
   const type = sniff(buf);
   if (!type || !ALLOWED_TYPES[type]) {
     throw new ApiError(415, "UNSUPPORTED_TYPE", `“${file.name}” is not a supported file. Use JPG, PNG, WebP, GIF, AVIF, MP4 or WebM.`);
+  }
+  if (opts.imagesOnly && !type.startsWith("image/")) {
+    throw new ApiError(415, "UNSUPPORTED_TYPE", `“${file.name}” is not a photo. Use JPG, PNG or WebP.`);
+  }
+  if (opts.maxBytes && buf.length > opts.maxBytes) {
+    throw new ApiError(413, "TOO_LARGE", `The photo is ${(buf.length / 1048576).toFixed(1)} MB; the limit is ${(opts.maxBytes / 1048576).toFixed(0)} MB.`);
   }
   const base = path
     .parse(file.name)

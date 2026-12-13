@@ -1,3 +1,4 @@
+import type { BillSettings } from "@/lib/billing/shared";
 import type {
   AboutContent,
   BranchesPageContent,
@@ -273,4 +274,12 @@ const sections: SectionsContent = {
   testimonials: { show: true, kicker: "Farmer stories", title: "What Our Customers Say" },
 };
 
-export const defaultDocs: DocMap = { settings, home, about, contact, branchesPage, galleryPage, productsPage, sections };
+const billing: BillSettings = {
+  title: "Bill of Supply",
+  signatoryLabel: "Authorised Signatory",
+  footer: "Thank you for your business.",
+  rupa: { name: "RUPA FEEDS", tagline: "Best Feed, Best Growth", gstin: "37BFCPS465K1ZZ", logo: "/img/rupa-logo.png", stamp: "" },
+  rk: { name: "RK FEEDS", tagline: "", gstin: "37BSWPN9330F1Z4", logo: "/img/rk-feeds-logo.png", stamp: "" },
+};
+
+export const defaultDocs: DocMap = { settings, home, about, contact, branchesPage, galleryPage, productsPage, sections, billing };

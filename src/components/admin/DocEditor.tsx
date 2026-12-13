@@ -92,7 +92,7 @@ export default function DocEditor({ docKey }: { docKey: DocKey }) {
 
   if (!loaded || !value) return <FormSkeleton />;
 
-  const viewPath = def.paths[0] === "*" ? "/" : def.paths[0].replace("/[slug]", "");
+  const viewPath = def.key === "billing" ? "/billing/sales" : def.paths[0] === "*" ? "/" : (def.paths[0] ?? "/").replace("/[slug]", "");
   const sections = def.fields.filter((f) => f.type === "group" || f.type === "repeater");
   const errorCount = Object.keys(errors).length;
 
@@ -106,7 +106,7 @@ export default function DocEditor({ docKey }: { docKey: DocKey }) {
         actions={
           <>
             <a href={viewPath} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
-              View page <ExternalLink size={14} aria-hidden="true" />
+              {def.key === "billing" ? "Open bills" : "View page"} <ExternalLink size={14} aria-hidden="true" />
             </a>
             {loaded.source === "database" && !readOnly && (
               <Button variant="secondary" icon={<RotateCcw size={16} />} onClick={() => setConfirmReset(true)}>

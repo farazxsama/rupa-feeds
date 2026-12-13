@@ -1,3 +1,4 @@
+import type { BillSettings } from "@/lib/billing/shared";
 /**
  * Shapes of every piece of editable content. Each type mirrors the field
  * list of the same name in ./registry.ts — change both together.
@@ -119,7 +120,7 @@ export type Product = {
   seo: Seo;
 };
 
-export type Branch = { name: string; address: string; phoneLabel: string; phoneTel: string; email: string; mapSrc: string };
+export type Branch = { name: string; address: string; phoneLabel: string; phoneTel: string; email: string; mapSrc: string; billAddress?: string; signature?: string };
 export type Testimonial = { name: string; place: string; quote: string; stars: number };
 export type Certification = { name: string; detail: string; image: string };
 export type Video = { title: string; url: string };
@@ -140,6 +141,7 @@ export type DocMap = {
   galleryPage: GalleryPageContent;
   productsPage: ProductsPageContent;
   sections: SectionsContent;
+  billing: BillSettings;
 };
 export type DocKey = keyof DocMap;
 

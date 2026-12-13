@@ -314,6 +314,33 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
       group("testimonials", "Testimonials band", [boolean("show", "Show this section"), text("kicker", "Small heading", { max: 60 }), text("title", "Title", { max: 100 })]),
     ],
   },
+
+  billing: {
+    key: "billing",
+    label: "Bill settings",
+    description: "Brand names, GSTIN, logos and stamps printed on counter bills (Rupa Feeds and RK Feeds). Branch signatures are set per branch under Lists → Branches.",
+    paths: [],
+    defaults: defaultDocs.billing,
+    fields: [
+      text("title", "Bill heading", { required: true, max: 40, help: "Printed in the middle of the bill, e.g. Bill of Supply." }),
+      text("signatoryLabel", "Text under the signature", { max: 60 }),
+      text("footer", "Footer line", { max: 160 }),
+      group("rupa", "Rupa Feeds bills", [
+        text("name", "Brand name on the bill", { required: true, max: 60 }),
+        text("tagline", "Tagline under the name", { max: 80 }),
+        text("gstin", "GSTIN", { max: 20, help: "Printed under the branch address on every Rupa Feeds bill." }),
+        image("logo", "Logo", { help: "Shown at the top left of the bill. A transparent PNG works best." }),
+        image("stamp", "Company stamp", { help: "Optional. A scan of the round stamp (transparent PNG). Without one, a printed seal with the brand name is used." }),
+      ]),
+      group("rk", "RK Feeds bills", [
+        text("name", "Brand name on the bill", { required: true, max: 60 }),
+        text("tagline", "Tagline under the name", { max: 80 }),
+        text("gstin", "GSTIN", { max: 20, help: "Printed under the branch address on every RK Feeds bill." }),
+        image("logo", "Logo", { help: "Shown at the top left of the bill. A transparent PNG works best." }),
+        image("stamp", "Company stamp", { help: "Optional. A scan of the round stamp (transparent PNG). Without one, a printed seal with the brand name is used." }),
+      ]),
+    ],
+  },
 };
 
 export const DOC_KEYS = Object.keys(DOCS) as DocKey[];
@@ -444,6 +471,8 @@ export const COLLECTIONS: { [N in CollectionName]: CollectionDef<N> } = {
       tel("phoneTel", "Phone (number to dial)"),
       email("email", "Email"),
       url("mapSrc", "Google Maps embed URL", { help: "Google Maps → Share → Embed a map → copy only the src=\"…\" URL." }),
+      textarea("billAddress", "Full address on bills", { rows: 3, max: 400, help: "Complete address printed on this branch's bills (with PIN code). Leave empty to use the address above." }),
+      image("signature", "Signature on bills", { help: "Scan of the branch's authorised signature (transparent PNG works best). Printed above “Authorised Signatory” on this branch's bills." }),
     ],
   },
   testimonials: {

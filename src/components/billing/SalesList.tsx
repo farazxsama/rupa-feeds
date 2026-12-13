@@ -225,7 +225,10 @@ export default function SalesList() {
                       <Link href={`/billing/sales/${r.id}`} className="font-semibold text-slate-900 hover:text-dash-700" onClick={(e) => e.stopPropagation()}>
                         {r.billNo}
                       </Link>
-                      <p className="text-[12.5px] text-slate-500">{formatDay(r.saleDate)}</p>
+                      <p className="text-[12.5px] text-slate-500">
+                        {formatDay(r.saleDate)}
+                        {r.brand === "rk" && <span className="ml-1.5 rounded-md bg-orange-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-orange-700 ring-1 ring-orange-200">RK</span>}
+                      </p>
                     </td>
                     <td className="px-4 py-3.5">
                       <p className="font-medium text-slate-900">{r.customerName}</p>

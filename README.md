@@ -25,6 +25,8 @@ URL flags for QA: `?mode=fallback` (no 3D), `?mode=3d` (force 3D despite reduced
 
 **Upgrading a database created before the billing counter (Dec 2026):** import `database/upgrade-2026-12-billing.sql` once in phpMyAdmin. It adds user roles/branches and the billing tables (`customers`, `sales`, `sale_items`, `bill_counters`); existing admins become super admins. New installs only need `schema.sql`. If you skip it, the dashboard reports "database needs the upgrade file".
 
+**Upgrading a database that already has the billing counter (billing v2, Dec 2026):** import `database/upgrade-2026-12b-billing-v2.sql` once. It adds feed types and stock, brands, optional phone + customer photo, custom bill numbers per brand and credit payments with interest. Existing bills keep their amounts. "Duplicate column name" means it was already imported.
+
 Without a database the site keeps working with built-in content; the dashboard explains what is missing. The contact form then shows a "please call or WhatsApp us" message instead of saving.
 
 ## Admin dashboard
@@ -43,11 +45,14 @@ Every editor screen is lazy-loaded (`next/dynamic` + skeletons). Errors are show
 
 | Role | Can |
 | --- | --- |
-| Super admin | Website dashboard + billing for every branch (view, edit, delete bills, reports, CSV export), manage users |
-| Counter staff | Only `/billing` for their own branch: new bills, edit bills, record payments, customers, reports; cannot delete bills |
+| Super admin | Website dashboard + billing for every branch (view, edit, delete bills and payments, reports, CSV export), feed types and stock, bill settings, manage users |
+| Counter staff | Only `/billing` for their own branch: new bills, edit bills and bill numbers, record / edit payments, customers, reports; stock is view-only; cannot delete bills or payments |
 
-- **New bill**: type a phone number or name → returning customers show their totals and recent purchases with a one-click *Repeat*; add feed lines (bags × rate; the last rate for that customer is remembered), discount, payment mode (cash / UPI / card / bank / credit), amount received. Ctrl+Enter saves; the bill can be printed right away.
-- Bills are numbered per branch and year: `RF{branch}-{year}-{00001}`. Customers are unique by 10-digit mobile number; each bill keeps a snapshot of the customer's details.
+- **New bill**: choose the brand (Rupa Feeds or RK Feeds), customer name (required), phone (optional), village and an optional photo; returning customers show their totals and recent purchases with a one-click *Repeat*. Feed lines are picked from the feed types (with the stock at that branch) or typed freely; the last rate for that customer is remembered. Payment: cash / UPI / bank / credit (card is no longer offered; old card bills still show). Ctrl+Enter saves; the bill can be printed or downloaded as a PDF.
+- **Bill numbers** run per brand, branch and year: `RF{branch}-{year}-{00001}` (Rupa) and `RK{branch}-{year}-{00001}` (RK). A custom number can be typed on the bill and changed later ("Change bill no." on the bill page); numbers must be unique.
+- **The printed bill** ("Bill of Supply") shows the brand's logo, name and GSTIN, the branch's full address, amount in words, the customer-signature line, the company stamp and the branch's signature. Brand names, GSTINs, logos, stamps and footer: *Admin → Manage → Bill settings*. Full bill address and signature image per branch: *Admin → Lists → Branches*. Without a stamp image a printed round seal is used.
+- **Stock** (`/billing/stock`): the super admin adds feed types (Floating / Sinking / Polyculture → types such as "2 mm Starter", with bag size and usual rate) and stock per branch (bags received, or a stock count). Stock in hand = stock entries − bags sold on bills, so creating, editing or deleting a bill updates it automatically. Selling more than is in stock only shows a warning.
+- **Credit**: a credit bill stores a monthly interest % (0–10). At the end of every monthly anniversary of the bill date, simple interest is charged on the principal still unpaid. Payments (full or part, with date and mode) clear interest first, then principal; they can be recorded per bill or for the customer as a whole (split over open bills, oldest first), and edited later; everything is recalculated from the bill and its payments. The customer page shows the credit history (credit purchases, payments, interest, outstanding, date-wise entries). Sales lists and reports show the principal balance; bill and customer pages include interest.
 - Money is stored in paise-exact decimals; "today" uses India time (`BILLING_TIMEZONE`, default `Asia/Kolkata`).
 - A branch that has bills cannot be deleted (hide it instead).
 - Code: `src/lib/billing/` (repo + client-safe helpers), `src/app/api/billing/*`, `src/app/billing/*`, `src/components/billing/*`. The admin and billing UIs share `src/components/dashboard/` (shell, login screen, Inter font).

@@ -3,7 +3,7 @@ import { addPayment } from "@/lib/billing/repo";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Record money received later against a bill's balance. Body: { amount } */
+/** Record money received later against a bill's balance. Body: { amount, paidOn?, mode?, note? } */
 export async function POST(req: Request, { params }: Ctx) {
   try {
     const user = await requireUser();

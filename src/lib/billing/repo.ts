@@ -4,18 +4,27 @@ import { ApiError } from "../api";
 import type { AppUser } from "../admin/users";
 import { defaultProducts } from "@/content/defaults/products";
 import {
+  MAX_INTEREST,
   MAX_ITEMS,
+  RECEIPT_MODES,
+  brandPrefix,
+  creditLedger,
+  formatMoney,
+  isBrand,
   isPaymentMode,
   isValidPhone,
   normalizePhone,
   toPaise,
   type BillingBranch,
   type BillingStats,
+  type BrandKey,
   type Customer,
+  type CustomerCredit,
   type CustomerSummary,
   type Sale,
   type SaleInput,
   type SaleItem,
+  type SalePayment,
   type SaleRow,
   type SalesPage,
   type SaleTotals,
@@ -48,6 +57,11 @@ export function readScope(user: AppUser, requested?: unknown): number | null {
 
 const notFound = () => new ApiError(404, "NOT_FOUND", "That bill doesn't exist or belongs to another branch.");
 
+function invalid(fields: Record<string, string>): never {
+  const count = Object.keys(fields).length;
+  throw new ApiError(422, "VALIDATION", count === 1 ? Object.values(fields)[0] : `Please fix the ${count} highlighted fields.`, fields);
+}
+
 /* ------------------------------ branches ------------------------------ */
 
 type BranchRow = RowDataPacket & { id: number; title: string; data: string; is_active: number };
@@ -55,13 +69,21 @@ type BranchRow = RowDataPacket & { id: number; title: string; data: string; is_a
 export async function listBranches(): Promise<BillingBranch[]> {
   const rows = await query<BranchRow>("SELECT id, title, data, is_active FROM branches ORDER BY sort_order, id");
   return rows.map((r) => {
-    let d: { name?: string; address?: string; phoneLabel?: string } = {};
+    let d: { name?: string; address?: string; billAddress?: string; phoneLabel?: string; signature?: string } = {};
     try {
       d = JSON.parse(r.data);
     } catch {
       /* ignore broken JSON — the title is enough */
     }
-    return { id: r.id, name: d.name || r.title || `Branch ${r.id}`, address: d.address ?? "", phone: d.phoneLabel ?? "", isActive: !!r.is_active };
+    return {
+      id: r.id,
+      name: d.name || r.title || `Branch ${r.id}`,
+      address: d.address ?? "",
+      billAddress: d.billAddress || d.address || "",
+      phone: d.phoneLabel ?? "",
+      signature: d.signature ?? "",
+      isActive: !!r.is_active,
+    };
   });
 }
 
@@ -70,12 +92,12 @@ async function assertBranch(id: number) {
   if (!rows.length) throw new ApiError(422, "VALIDATION", "Choose a branch.", { branchId: "That branch no longer exists." });
 }
 
-/** Feed names for the item picker: website products + anything sold before. */
+/** Free-text feed names for the item picker: website products + anything sold before. */
 export async function billingProducts(): Promise<string[]> {
   const [products, used] = await Promise.all([
     query<RowDataPacket & { title: string }>("SELECT title FROM products WHERE is_active = 1 ORDER BY sort_order, id"),
     query<RowDataPacket & { product_name: string }>(
-      "SELECT product_name FROM sale_items GROUP BY product_name ORDER BY COUNT(*) DESC LIMIT 40"
+      "SELECT product_name FROM sale_items WHERE product_id IS NULL GROUP BY product_name ORDER BY COUNT(*) DESC LIMIT 40"
     ),
   ]);
   const names = products.length ? products.map((p) => p.title) : defaultProducts.map((p) => p.name);
@@ -90,18 +112,22 @@ const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d ? String(d)
 type SaleDbRow = RowDataPacket & {
   id: number;
   bill_no: string;
+  brand: string;
   branch_id: number;
   branch_name: string | null;
   customer_id: number;
   customer_name: string;
   customer_phone: string;
   customer_village: string;
+  customer_photo: string;
   sale_ymd: string;
   total_bags: number;
   subtotal: string;
   discount: string;
   total: string;
   amount_paid: string;
+  initial_paid: string;
+  interest_rate: string;
   payment_mode: string;
   payment_ref: string;
   vehicle_no: string;
@@ -113,9 +139,9 @@ type SaleDbRow = RowDataPacket & {
   items_summary?: string | null;
 };
 
-const SALE_COLS = `s.id, s.bill_no, s.branch_id, b.title AS branch_name, s.customer_id, s.customer_name, s.customer_phone, s.customer_village,
-  DATE_FORMAT(s.sale_date, '%Y-%m-%d') AS sale_ymd, s.total_bags, s.subtotal, s.discount, s.total, s.amount_paid, s.payment_mode,
-  s.payment_ref, s.vehicle_no, s.notes, s.created_by_name, s.updated_by_name, s.created_at, s.updated_at`;
+const SALE_COLS = `s.id, s.bill_no, s.brand, s.branch_id, b.title AS branch_name, s.customer_id, s.customer_name, s.customer_phone, s.customer_village,
+  s.customer_photo, DATE_FORMAT(s.sale_date, '%Y-%m-%d') AS sale_ymd, s.total_bags, s.subtotal, s.discount, s.total, s.amount_paid,
+  s.initial_paid, s.interest_rate, s.payment_mode, s.payment_ref, s.vehicle_no, s.notes, s.created_by_name, s.updated_by_name, s.created_at, s.updated_at`;
 
 function toSaleRow(r: SaleDbRow): SaleRow {
   const total = n(r.total);
@@ -123,19 +149,23 @@ function toSaleRow(r: SaleDbRow): SaleRow {
   return {
     id: r.id,
     billNo: r.bill_no,
+    brand: (isBrand(r.brand) ? r.brand : "rupa") as BrandKey,
     branchId: r.branch_id,
     branchName: r.branch_name ?? `Branch ${r.branch_id}`,
     customerId: r.customer_id,
     customerName: r.customer_name,
-    customerPhone: r.customer_phone,
+    customerPhone: r.customer_phone ?? "",
     customerVillage: r.customer_village,
+    customerPhoto: r.customer_photo ?? "",
     saleDate: r.sale_ymd,
     totalBags: n(r.total_bags),
     subtotal: n(r.subtotal),
     discount: n(r.discount),
     total,
     amountPaid: paid,
+    initialPaid: n(r.initial_paid),
     due: Math.max(0, Math.round((total - paid) * 100) / 100),
+    interestRate: n(r.interest_rate),
     paymentMode: r.payment_mode,
     paymentRef: r.payment_ref,
     vehicleNo: r.vehicle_no,
@@ -148,8 +178,10 @@ function toSaleRow(r: SaleDbRow): SaleRow {
   };
 }
 
-type ItemRow = RowDataPacket & { sale_id: number; product_name: string; bag_size_kg: string | null; bags: number; rate: string; amount: string };
+type ItemRow = RowDataPacket & { sale_id: number; product_id: number | null; product_name: string; bag_size_kg: string | null; bags: number; rate: string; amount: string };
+const ITEM_COLS = "sale_id, product_id, product_name, bag_size_kg, bags, rate, amount";
 const toItem = (r: ItemRow): SaleItem => ({
+  productId: r.product_id ?? null,
   productName: r.product_name,
   bagSizeKg: r.bag_size_kg === null ? null : n(r.bag_size_kg),
   bags: n(r.bags),
@@ -157,20 +189,45 @@ const toItem = (r: ItemRow): SaleItem => ({
   amount: n(r.amount),
 });
 
+type PaymentRow = RowDataPacket & { id: number; sale_id: number; amount: string; paid_ymd: string; mode: string; note: string; created_by_name: string; updated_by_name: string };
+const PAYMENT_COLS = "id, sale_id, amount, DATE_FORMAT(paid_on, '%Y-%m-%d') AS paid_ymd, mode, note, created_by_name, updated_by_name";
+const toPayment = (r: PaymentRow): SalePayment => ({
+  id: r.id,
+  saleId: r.sale_id,
+  amount: n(r.amount),
+  paidOn: r.paid_ymd,
+  mode: r.mode,
+  note: r.note,
+  createdByName: r.created_by_name,
+  updatedByName: r.updated_by_name,
+});
+
 const ITEMS_SUMMARY = `(SELECT GROUP_CONCAT(CONCAT(i.product_name, ' × ', i.bags) ORDER BY i.sort_order SEPARATOR ', ') FROM sale_items i WHERE i.sale_id = s.id) AS items_summary`;
+
+/** Bill + lines + payments → full Sale with its credit ledger (as of today). */
+function buildSale(r: SaleDbRow, items: ItemRow[], payments: PaymentRow[]): Sale {
+  const { itemsSummary: _s, ...row } = toSaleRow(r);
+  const pays = payments.map(toPayment);
+  const credit = creditLedger({ saleDate: row.saleDate, total: row.total, initialPaid: row.initialPaid, ratePct: row.interestRate, payments: pays, asOf: todayYmd() });
+  return { ...row, items: items.map(toItem), payments: pays, credit };
+}
 
 /* ------------------------------ validation ------------------------------ */
 
 type Clean = {
   branchId: number;
-  customer: { name: string; phone: string; village: string };
+  brand: BrandKey;
+  billNo: string;
+  customerId: number | null;
+  customer: { name: string; phone: string; village: string; photo: string };
   saleDate: string;
-  items: { productName: string; bagSizeKg: number | null; bags: number; ratePaise: number; amountPaise: number }[];
+  items: { productId: number | null; productName: string; bagSizeKg: number | null; bags: number; ratePaise: number; amountPaise: number }[];
   bags: number;
   subtotalPaise: number;
   discountPaise: number;
   totalPaise: number;
   paidPaise: number;
+  interestRate: number;
   paymentMode: string;
   paymentRef: string;
   vehicleNo: string;
@@ -178,6 +235,9 @@ type Clean = {
 };
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
+const BILL_NO_RE = /^[A-Za-z0-9][A-Za-z0-9\-/_.]{0,31}$/;
+const PHOTO_RE = /^\/media\/[A-Za-z0-9._-]+$/;
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?: number): Clean {
   const fields: Record<string, string> = {};
@@ -193,20 +253,29 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
     else branchId = b;
   }
 
-  // customer
+  // brand + bill number
+  const brand: BrandKey = isBrand(input.brand) ? input.brand : "rupa";
+  if (input.brand !== undefined && input.brand !== null && input.brand !== "" && !isBrand(input.brand)) fields.brand = "Choose Rupa Feeds or RK Feeds.";
+  const billNo = str(input.billNo, 40);
+  if (billNo && !BILL_NO_RE.test(billNo)) fields.billNo = "Use up to 32 letters, numbers, - / _ or . (no spaces).";
+
+  // customer: name required, phone optional
   const c = (typeof input.customer === "object" && input.customer) || ({} as SaleInput["customer"]);
   const name = str(c.name, 120);
   const rawPhone = str(c.phone, 30);
-  const phone = normalizePhone(rawPhone);
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
   const village = str(c.village, 160);
+  const photo = str(c.photo, 255);
   if (!name) fields["customer.name"] = "Enter the customer's name.";
-  if (!rawPhone) fields["customer.phone"] = "Enter the customer's phone number.";
-  else if (!isValidPhone(phone)) fields["customer.phone"] = "Enter a 10-digit mobile number.";
+  if (rawPhone && !isValidPhone(phone)) fields["customer.phone"] = "Enter a 10-digit mobile number, or leave it empty.";
+  if (photo && !PHOTO_RE.test(photo)) fields["customer.photo"] = "Upload the photo again.";
+  const cid = Number(input.customerId);
+  const customerId = Number.isInteger(cid) && cid > 0 ? cid : null;
 
   // date
   const saleDate = str(input.saleDate, 10);
   const today = todayYmd();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(saleDate) || Number.isNaN(Date.parse(saleDate))) fields.saleDate = "Choose the bill date.";
+  if (!YMD_RE.test(saleDate) || Number.isNaN(Date.parse(saleDate))) fields.saleDate = "Choose the bill date.";
   else if (saleDate > today) fields.saleDate = "The bill date can't be in the future.";
   else if (saleDate < "2000-01-01") fields.saleDate = "That date is too far in the past.";
 
@@ -217,6 +286,8 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
   if (rawItems.length > MAX_ITEMS) fields.items = `A bill can have at most ${MAX_ITEMS} lines.`;
   rawItems.slice(0, MAX_ITEMS).forEach((it, i) => {
     const productName = str(it?.productName, 120);
+    const pid = Number(it?.productId);
+    const productId = Number.isInteger(pid) && pid > 0 ? pid : null;
     const bags = Number(it?.bags);
     const ratePaise = toPaise(it?.rate);
     const sizeRaw = it?.bagSizeKg;
@@ -228,7 +299,7 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
     else if (ratePaise > 1_000_000_00) fields[`items.${i}.rate`] = "That rate is too high.";
     if (size !== null && (!Number.isFinite(size) || size <= 0 || size > 1000)) fields[`items.${i}.bagSizeKg`] = "Bag size must be between 0 and 1000 kg.";
     if (productName && Number.isInteger(bags) && bags > 0 && ratePaise !== null && ratePaise >= 0) {
-      items.push({ productName, bagSizeKg: size === null ? null : Math.round(size * 100) / 100, bags, ratePaise, amountPaise: bags * ratePaise });
+      items.push({ productId, productName, bagSizeKg: size === null ? null : Math.round(size * 100) / 100, bags, ratePaise, amountPaise: bags * ratePaise });
     }
   });
 
@@ -247,14 +318,22 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
   if (paidPaise < 0) fields.amountPaid = "The amount paid can't be negative.";
   else if (paidPaise > totalPaise) fields.amountPaid = "The amount paid can't be more than the bill total.";
 
-  if (Object.keys(fields).length) {
-    const count = Object.keys(fields).length;
-    throw new ApiError(422, "VALIDATION", count === 1 ? Object.values(fields)[0] : `Please fix the ${count} highlighted fields.`, fields);
+  // monthly interest — only for credit bills
+  let interestRate = 0;
+  if (paymentMode === "credit") {
+    const r = input.interestRate === "" || input.interestRate === null || input.interestRate === undefined ? 0 : Number(input.interestRate);
+    if (!Number.isFinite(r) || r < 0 || r > MAX_INTEREST) fields.interestRate = `Enter the monthly interest between 0 and ${MAX_INTEREST}%.`;
+    else interestRate = Math.round(r * 100) / 100;
   }
+
+  if (Object.keys(fields).length) invalid(fields);
 
   return {
     branchId,
-    customer: { name, phone, village },
+    brand,
+    billNo,
+    customerId,
+    customer: { name, phone, village, photo },
     saleDate,
     items,
     bags: bagsTotal,
@@ -262,8 +341,9 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
     discountPaise,
     totalPaise,
     paidPaise,
+    interestRate,
     paymentMode,
-    paymentRef: str(input.paymentRef, 64),
+    paymentRef: paymentMode === "cash" || paymentMode === "credit" ? "" : str(input.paymentRef, 64),
     vehicleNo: str(input.vehicleNo, 20).toUpperCase(),
     notes: str(input.notes, 500),
   };
@@ -271,30 +351,58 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
 
 /* ------------------------------ writes ------------------------------ */
 
-/** Finds the customer by phone (updating their name / village) or creates them. */
-async function upsertCustomer(tx: Tx, c: Clean["customer"]): Promise<number> {
-  await tx.execute(
-    `INSERT INTO customers (name, phone, village) VALUES (?, ?, ?)
-     ON DUPLICATE KEY UPDATE name = VALUES(name), village = IF(VALUES(village) <> '', VALUES(village), village)`,
-    [c.name, c.phone, c.village]
-  );
-  const [row] = await tx.query<RowDataPacket & { id: number }>("SELECT id FROM customers WHERE phone = ? LIMIT 1", [c.phone]);
-  return row.id;
+type IdRow = RowDataPacket & { id: number; phone: string | null };
+
+/**
+ * Picks the customer for a bill:
+ * phone given → the customer with that phone (or the picked phone-less customer gets it, or a new one);
+ * no phone → the picked customer, or a new customer without a phone.
+ */
+async function upsertCustomer(tx: Tx, c: Clean["customer"], pickedId: number | null): Promise<number> {
+  const update = async (id: number, phone: string | null) => {
+    await tx.execute(
+      `UPDATE customers SET name = ?, village = IF(? <> '', ?, village), photo = IF(? <> '', ?, photo)${phone ? ", phone = ?" : ""} WHERE id = ?`,
+      phone ? [c.name, c.village, c.village, c.photo, c.photo, phone, id] : [c.name, c.village, c.village, c.photo, c.photo, id]
+    );
+    return id;
+  };
+  const picked = pickedId ? (await tx.query<IdRow>("SELECT id, phone FROM customers WHERE id = ? LIMIT 1", [pickedId]))[0] : undefined;
+  if (c.phone) {
+    const [byPhone] = await tx.query<IdRow>("SELECT id, phone FROM customers WHERE phone = ? LIMIT 1", [c.phone]);
+    if (byPhone) return update(byPhone.id, null);
+    if (picked && !picked.phone) return update(picked.id, c.phone);
+    const res = await tx.execute("INSERT INTO customers (name, phone, village, photo) VALUES (?, ?, ?, ?)", [c.name, c.phone, c.village, c.photo]);
+    return res.insertId;
+  }
+  if (picked) return update(picked.id, null);
+  const res = await tx.execute("INSERT INTO customers (name, phone, village, photo) VALUES (?, NULL, ?, ?)", [c.name, c.village, c.photo]);
+  return res.insertId;
 }
 
-async function nextBillNo(tx: Tx, branchId: number, saleDate: string): Promise<string> {
+async function nextBillNo(tx: Tx, brand: BrandKey, branchId: number, saleDate: string): Promise<string> {
   const year = Number(saleDate.slice(0, 4));
-  await tx.execute("INSERT INTO bill_counters (branch_id, year, last_no) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE last_no = last_no + 1", [branchId, year]);
-  const [row] = await tx.query<RowDataPacket & { last_no: number }>("SELECT last_no FROM bill_counters WHERE branch_id = ? AND year = ?", [branchId, year]);
-  return `RF${branchId}-${year}-${String(row.last_no).padStart(5, "0")}`;
+  await tx.execute("INSERT INTO bill_counters (brand, branch_id, year, last_no) VALUES (?, ?, ?, 1) ON DUPLICATE KEY UPDATE last_no = last_no + 1", [brand, branchId, year]);
+  const [row] = await tx.query<RowDataPacket & { last_no: number }>("SELECT last_no FROM bill_counters WHERE brand = ? AND branch_id = ? AND year = ?", [brand, branchId, year]);
+  return `${brandPrefix(brand)}${branchId}-${year}-${String(row.last_no).padStart(5, "0")}`;
 }
 
 async function writeItems(tx: Tx, saleId: number, items: Clean["items"]) {
+  const ids = [...new Set(items.map((i) => i.productId).filter((x): x is number => x !== null))];
+  if (ids.length) {
+    const found = await tx.query<RowDataPacket & { id: number }>(`SELECT id FROM billing_products WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
+    const ok = new Set(found.map((f) => f.id));
+    const fields: Record<string, string> = {};
+    items.forEach((it, i) => {
+      if (it.productId !== null && !ok.has(it.productId)) fields[`items.${i}.productName`] = "This feed type was removed. Choose it again.";
+    });
+    if (Object.keys(fields).length) invalid(fields);
+  }
   await tx.execute("DELETE FROM sale_items WHERE sale_id = ?", [saleId]);
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    await tx.execute("INSERT INTO sale_items (sale_id, product_name, bag_size_kg, bags, rate, amount, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+    await tx.execute("INSERT INTO sale_items (sale_id, product_id, product_name, bag_size_kg, bags, rate, amount, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", [
       saleId,
+      it.productId,
       it.productName,
       it.bagSizeKg,
       it.bags,
@@ -305,40 +413,81 @@ async function writeItems(tx: Tx, saleId: number, items: Clean["items"]) {
   }
 }
 
+const dupBillNo = (e: unknown) =>
+  (e as { code?: string }).code === "ER_DUP_ENTRY" && String((e as Error).message).includes("bill_no")
+    ? new ApiError(409, "DUPLICATE", "Another bill already has this bill number.", { billNo: "Another bill already has this bill number." })
+    : e;
+
+/**
+ * Rebuilds a bill's ledger from its payments and stores what has been paid
+ * towards the bill amount. Rejects changes that would leave the customer
+ * having paid more than they owe, or payments dated before the bill.
+ */
+async function syncPaid(tx: Tx, saleId: number, field: "amount" | "total" = "amount") {
+  const [s] = await tx.query<RowDataPacket & { ymd: string; total: string; initial_paid: string; interest_rate: string }>(
+    "SELECT DATE_FORMAT(sale_date, '%Y-%m-%d') AS ymd, total, initial_paid, interest_rate FROM sales WHERE id = ?",
+    [saleId]
+  );
+  const pays = (await tx.query<PaymentRow>(`SELECT ${PAYMENT_COLS} FROM sale_payments WHERE sale_id = ?`, [saleId])).map(toPayment);
+  if (pays.some((p) => p.paidOn < s.ymd)) {
+    throw field === "total"
+      ? new ApiError(422, "VALIDATION", "Some payments for this bill are dated before the new bill date.", { saleDate: "Payments were received before this date." })
+      : new ApiError(422, "VALIDATION", "The payment date can't be before the bill date.", { paidOn: "The payment date can't be before the bill date." });
+  }
+  const l = creditLedger({ saleDate: s.ymd, total: n(s.total), initialPaid: n(s.initial_paid), ratePct: n(s.interest_rate), payments: pays, asOf: todayYmd() });
+  if (l.overpaid > 0) {
+    const msg =
+      field === "total"
+        ? `The payments already received for this bill are ${formatMoney(l.overpaid)} more than the new bill amount. Edit or remove a payment first.`
+        : `That's ${formatMoney(l.overpaid)} more than the amount outstanding.`;
+    throw new ApiError(422, "VALIDATION", msg, field === "total" ? { amountPaid: msg } : { amount: msg });
+  }
+  const paid = Math.min(Math.round((n(s.initial_paid) + l.principalPaid) * 100), Math.round(n(s.total) * 100)) / 100;
+  await tx.execute("UPDATE sales SET amount_paid = ? WHERE id = ?", [paid, saleId]);
+}
+
 export async function createSale(user: AppUser, body: Record<string, unknown>): Promise<Sale> {
   requireDb();
   const v = validateSale(user, body);
   await assertBranch(v.branchId);
   const id = await transaction(async (tx) => {
-    const customerId = await upsertCustomer(tx, v.customer);
-    const billNo = await nextBillNo(tx, v.branchId, v.saleDate);
-    const res = await tx.execute(
-      `INSERT INTO sales (bill_no, branch_id, customer_id, customer_name, customer_phone, customer_village, sale_date, total_bags,
-        subtotal, discount, total, amount_paid, payment_mode, payment_ref, vehicle_no, notes, created_by, created_by_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        billNo,
-        v.branchId,
-        customerId,
-        v.customer.name,
-        v.customer.phone,
-        v.customer.village,
-        v.saleDate,
-        v.bags,
-        v.subtotalPaise / 100,
-        v.discountPaise / 100,
-        v.totalPaise / 100,
-        v.paidPaise / 100,
-        v.paymentMode,
-        v.paymentRef,
-        v.vehicleNo,
-        v.notes,
-        user.id,
-        user.name,
-      ]
-    );
-    await writeItems(tx, res.insertId, v.items);
-    return res.insertId;
+    const customerId = await upsertCustomer(tx, v.customer, v.customerId);
+    const billNo = v.billNo || (await nextBillNo(tx, v.brand, v.branchId, v.saleDate));
+    try {
+      const res = await tx.execute(
+        `INSERT INTO sales (bill_no, brand, branch_id, customer_id, customer_name, customer_phone, customer_village, customer_photo, sale_date, total_bags,
+          subtotal, discount, total, amount_paid, initial_paid, interest_rate, payment_mode, payment_ref, vehicle_no, notes, created_by, created_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          billNo,
+          v.brand,
+          v.branchId,
+          customerId,
+          v.customer.name,
+          v.customer.phone,
+          v.customer.village,
+          v.customer.photo,
+          v.saleDate,
+          v.bags,
+          v.subtotalPaise / 100,
+          v.discountPaise / 100,
+          v.totalPaise / 100,
+          v.paidPaise / 100,
+          v.paidPaise / 100,
+          v.interestRate,
+          v.paymentMode,
+          v.paymentRef,
+          v.vehicleNo,
+          v.notes,
+          user.id,
+          user.name,
+        ]
+      );
+      await writeItems(tx, res.insertId, v.items);
+      return res.insertId;
+    } catch (e) {
+      throw dupBillNo(e);
+    }
   });
   return getSale(user, id);
 }
@@ -346,50 +495,155 @@ export async function createSale(user: AppUser, body: Record<string, unknown>): 
 export async function updateSale(user: AppUser, id: number, body: Record<string, unknown>): Promise<Sale> {
   requireDb();
   const existing = await getSale(user, id); // also enforces the branch scope
-  const v = validateSale(user, body, existing.branchId);
+  const v = validateSale(user, { customerId: existing.customerId, ...body }, existing.branchId);
   if (user.role === "staff" && v.branchId !== existing.branchId) throw notFound();
   await assertBranch(v.branchId);
   await transaction(async (tx) => {
-    const customerId = await upsertCustomer(tx, v.customer);
-    await tx.execute(
-      `UPDATE sales SET branch_id = ?, customer_id = ?, customer_name = ?, customer_phone = ?, customer_village = ?, sale_date = ?, total_bags = ?,
-        subtotal = ?, discount = ?, total = ?, amount_paid = ?, payment_mode = ?, payment_ref = ?, vehicle_no = ?, notes = ?, updated_by_name = ?
-       WHERE id = ?`,
-      [
-        v.branchId,
-        customerId,
-        v.customer.name,
-        v.customer.phone,
-        v.customer.village,
-        v.saleDate,
-        v.bags,
-        v.subtotalPaise / 100,
-        v.discountPaise / 100,
-        v.totalPaise / 100,
-        v.paidPaise / 100,
-        v.paymentMode,
-        v.paymentRef,
-        v.vehicleNo,
-        v.notes,
-        user.name,
-        id,
-      ]
-    );
+    const customerId = await upsertCustomer(tx, v.customer, v.customerId);
+    try {
+      await tx.execute(
+        `UPDATE sales SET bill_no = ?, brand = ?, branch_id = ?, customer_id = ?, customer_name = ?, customer_phone = ?, customer_village = ?, customer_photo = ?,
+          sale_date = ?, total_bags = ?, subtotal = ?, discount = ?, total = ?, initial_paid = ?, interest_rate = ?, payment_mode = ?, payment_ref = ?,
+          vehicle_no = ?, notes = ?, updated_by_name = ?
+         WHERE id = ?`,
+        [
+          v.billNo || existing.billNo,
+          v.brand,
+          v.branchId,
+          customerId,
+          v.customer.name,
+          v.customer.phone,
+          v.customer.village,
+          v.customer.photo,
+          v.saleDate,
+          v.bags,
+          v.subtotalPaise / 100,
+          v.discountPaise / 100,
+          v.totalPaise / 100,
+          v.paidPaise / 100,
+          v.interestRate,
+          v.paymentMode,
+          v.paymentRef,
+          v.vehicleNo,
+          v.notes,
+          user.name,
+          id,
+        ]
+      );
+    } catch (e) {
+      throw dupBillNo(e);
+    }
     await writeItems(tx, id, v.items);
+    await syncPaid(tx, id, "total");
   });
   return getSale(user, id);
 }
 
-/** Records a later payment against a bill's balance. */
+/** Changes only the bill number (any time after billing). */
+export async function renameBill(user: AppUser, id: number, body: Record<string, unknown>): Promise<Sale> {
+  requireDb();
+  await getSale(user, id);
+  const billNo = str(body.billNo, 40);
+  if (!BILL_NO_RE.test(billNo)) invalid({ billNo: billNo ? "Use up to 32 letters, numbers, - / _ or . (no spaces)." : "Enter the bill number." });
+  try {
+    await execute("UPDATE sales SET bill_no = ?, updated_by_name = ? WHERE id = ?", [billNo, user.name, id]);
+  } catch (e) {
+    throw dupBillNo(e);
+  }
+  return getSale(user, id);
+}
+
+/* ------------------------------ payments ------------------------------ */
+
+function validatePayment(body: Record<string, unknown>) {
+  const fields: Record<string, string> = {};
+  const amount = toPaise(body.amount);
+  const paidOn = str(body.paidOn, 10) || todayYmd();
+  const mode = str(body.mode, 20) || "cash";
+  if (amount === null || amount <= 0) fields.amount = "Enter the amount received.";
+  else if (amount > 1_000_000_000_00) fields.amount = "That amount is too large.";
+  if (!YMD_RE.test(paidOn) || Number.isNaN(Date.parse(paidOn))) fields.paidOn = "Choose the payment date.";
+  else if (paidOn > todayYmd()) fields.paidOn = "The payment date can't be in the future.";
+  if (!RECEIPT_MODES.some((m) => m.value === mode)) fields.mode = "Choose how the money was received.";
+  if (Object.keys(fields).length) invalid(fields);
+  return { amount: (amount as number) / 100, paidOn, mode, note: str(body.note, 255) };
+}
+
+/** Records money received later against one bill (pays interest first, then the balance). */
 export async function addPayment(user: AppUser, id: number, body: Record<string, unknown>): Promise<Sale> {
   requireDb();
-  const sale = await getSale(user, id);
-  const amount = toPaise(body.amount);
-  const duePaise = Math.round(sale.due * 100);
-  if (amount === null || amount <= 0) throw new ApiError(422, "VALIDATION", "Enter the amount received.", { amount: "Enter the amount received." });
-  if (amount > duePaise) throw new ApiError(422, "VALIDATION", "That's more than the balance due.", { amount: "That's more than the balance due." });
-  await execute("UPDATE sales SET amount_paid = amount_paid + ?, updated_by_name = ? WHERE id = ?", [amount / 100, user.name, id]);
+  await getSale(user, id);
+  const p = validatePayment(body);
+  await transaction(async (tx) => {
+    await tx.execute("INSERT INTO sale_payments (sale_id, amount, paid_on, mode, note, created_by_name) VALUES (?, ?, ?, ?, ?, ?)", [id, p.amount, p.paidOn, p.mode, p.note, user.name]);
+    await syncPaid(tx, id);
+    await tx.execute("UPDATE sales SET updated_by_name = ? WHERE id = ?", [user.name, id]);
+  });
   return getSale(user, id);
+}
+
+async function paymentSale(user: AppUser, paymentId: number): Promise<number> {
+  const [row] = await query<RowDataPacket & { sale_id: number }>("SELECT sale_id FROM sale_payments WHERE id = ?", [paymentId]);
+  if (!row) throw new ApiError(404, "NOT_FOUND", "That payment no longer exists.");
+  await getSale(user, row.sale_id); // branch scope
+  return row.sale_id;
+}
+
+/** Corrects a payment's amount, date, mode or note. */
+export async function updatePayment(user: AppUser, paymentId: number, body: Record<string, unknown>): Promise<Sale> {
+  requireDb();
+  const saleId = await paymentSale(user, paymentId);
+  const p = validatePayment(body);
+  await transaction(async (tx) => {
+    await tx.execute("UPDATE sale_payments SET amount = ?, paid_on = ?, mode = ?, note = ?, updated_by_name = ? WHERE id = ?", [p.amount, p.paidOn, p.mode, p.note, user.name, paymentId]);
+    await syncPaid(tx, saleId);
+  });
+  return getSale(user, saleId);
+}
+
+export async function deletePayment(user: AppUser, paymentId: number): Promise<Sale> {
+  requireDb();
+  if (user.role !== "super_admin") throw new ApiError(403, "FORBIDDEN", "Only the super admin can delete payments. Edit the payment instead.");
+  const saleId = await paymentSale(user, paymentId);
+  await transaction(async (tx) => {
+    await tx.execute("DELETE FROM sale_payments WHERE id = ?", [paymentId]);
+    await syncPaid(tx, saleId);
+  });
+  return getSale(user, saleId);
+}
+
+/**
+ * A payment from a customer against everything they owe (at the user's
+ * branch for staff): split over their open bills, oldest first.
+ */
+export async function payCustomer(user: AppUser, customerId: number, body: Record<string, unknown>) {
+  requireDb();
+  const p = validatePayment(body);
+  const { sales } = await getCustomer(user, customerId);
+  let left = Math.round(p.amount * 100);
+  const open = sales
+    .filter((s) => s.saleDate <= p.paidOn)
+    .map((s) => ({
+      s,
+      owed: Math.round(creditLedger({ saleDate: s.saleDate, total: s.total, initialPaid: s.initialPaid, ratePct: s.interestRate, payments: s.payments, asOf: p.paidOn }).outstanding * 100),
+    }))
+    .filter((x) => x.owed > 0)
+    .sort((a, b) => (a.s.saleDate === b.s.saleDate ? a.s.id - b.s.id : a.s.saleDate < b.s.saleDate ? -1 : 1));
+  const totalOwed = open.reduce((a, x) => a + x.owed, 0);
+  if (!open.length) invalid({ amount: "Nothing is outstanding for this customer on that date." });
+  if (left > totalOwed) invalid({ amount: `That's more than the ${formatMoney(totalOwed / 100)} outstanding on that date.` });
+  const touched: string[] = [];
+  await transaction(async (tx) => {
+    for (const x of open) {
+      if (left <= 0) break;
+      const part = Math.min(left, x.owed);
+      left -= part;
+      await tx.execute("INSERT INTO sale_payments (sale_id, amount, paid_on, mode, note, created_by_name) VALUES (?, ?, ?, ?, ?, ?)", [x.s.id, part / 100, p.paidOn, p.mode, p.note, user.name]);
+      await syncPaid(tx, x.s.id);
+      touched.push(x.s.billNo);
+    }
+  });
+  return { bills: touched };
 }
 
 export async function deleteSale(user: AppUser, id: number) {
@@ -409,9 +663,11 @@ export async function getSale(user: AppUser, id: number): Promise<Sale> {
     scope ? [id, scope] : [id]
   );
   if (!rows.length) throw notFound();
-  const items = await query<ItemRow>("SELECT sale_id, product_name, bag_size_kg, bags, rate, amount FROM sale_items WHERE sale_id = ? ORDER BY sort_order, id", [id]);
-  const { itemsSummary: _s, ...sale } = toSaleRow(rows[0]);
-  return { ...sale, items: items.map(toItem) };
+  const [items, payments] = await Promise.all([
+    query<ItemRow>(`SELECT ${ITEM_COLS} FROM sale_items WHERE sale_id = ? ORDER BY sort_order, id`, [id]),
+    query<PaymentRow>(`SELECT ${PAYMENT_COLS} FROM sale_payments WHERE sale_id = ? ORDER BY paid_on, id`, [id]),
+  ]);
+  return buildSale(rows[0], items, payments);
 }
 
 export type SaleFilters = { from?: string; to?: string; branch?: string; mode?: string; q?: string; due?: string; customer?: string; page?: string; pageSize?: string };
@@ -495,8 +751,9 @@ export async function exportSales(user: AppUser, f: SaleFilters) {
 type CustomerDbRow = RowDataPacket & {
   id: number;
   name: string;
-  phone: string;
+  phone: string | null;
   village: string;
+  photo: string;
   notes: string;
   created_at: Date;
   bills: number;
@@ -509,8 +766,9 @@ type CustomerDbRow = RowDataPacket & {
 const toCustomer = (r: CustomerDbRow): CustomerSummary => ({
   id: r.id,
   name: r.name,
-  phone: r.phone,
+  phone: r.phone ?? "",
   village: r.village,
+  photo: r.photo ?? "",
   notes: r.notes,
   createdAt: iso(r.created_at),
   bills: n(r.bills),
@@ -520,7 +778,7 @@ const toCustomer = (r: CustomerDbRow): CustomerSummary => ({
   lastPurchase: r.last_purchase,
 });
 
-const CUSTOMER_AGG = `c.id, c.name, c.phone, c.village, c.notes, c.created_at,
+const CUSTOMER_AGG = `c.id, c.name, c.phone, c.village, c.photo, c.notes, c.created_at,
   COUNT(s.id) AS bills, COALESCE(SUM(s.total_bags), 0) AS bags, COALESCE(SUM(s.total), 0) AS spent,
   COALESCE(SUM(GREATEST(s.total - s.amount_paid, 0)), 0) AS due, DATE_FORMAT(MAX(s.sale_date), '%Y-%m-%d') AS last_purchase`;
 
@@ -573,7 +831,7 @@ export async function searchCustomers(user: AppUser, rawQ: string, opts: { limit
   return rows.map(toCustomer);
 }
 
-export async function getCustomer(user: AppUser, id: number): Promise<{ customer: CustomerSummary; sales: Sale[] }> {
+export async function getCustomer(user: AppUser, id: number): Promise<{ customer: CustomerSummary; sales: Sale[]; credit: CustomerCredit }> {
   requireDb();
   const scope = readScope(user);
   const rows = await query<CustomerDbRow>(
@@ -581,22 +839,46 @@ export async function getCustomer(user: AppUser, id: number): Promise<{ customer
     scope ? [scope, id] : [id]
   );
   if (!rows.length) throw new ApiError(404, "NOT_FOUND", "That customer doesn't exist.");
-  const sales = await query<SaleDbRow>(
+  const saleRows = await query<SaleDbRow>(
     `SELECT ${SALE_COLS} FROM sales s LEFT JOIN branches b ON b.id = s.branch_id
-     WHERE s.customer_id = ?${scope ? " AND s.branch_id = ?" : ""} ORDER BY s.sale_date DESC, s.id DESC LIMIT 100`,
+     WHERE s.customer_id = ?${scope ? " AND s.branch_id = ?" : ""} ORDER BY s.sale_date DESC, s.id DESC LIMIT 300`,
     scope ? [id, scope] : [id]
   );
-  const ids = sales.map((s) => s.id);
-  const items = ids.length
-    ? await query<ItemRow>(`SELECT sale_id, product_name, bag_size_kg, bags, rate, amount FROM sale_items WHERE sale_id IN (${ids.map(() => "?").join(",")}) ORDER BY sort_order, id`, ids)
-    : [];
-  return {
-    customer: toCustomer(rows[0]),
-    sales: sales.map((r) => {
-      const { itemsSummary: _s, ...sale } = toSaleRow(r);
-      return { ...sale, items: items.filter((i) => i.sale_id === r.id).map(toItem) };
-    }),
-  };
+  const ids = saleRows.map((s) => s.id);
+  const inList = ids.map(() => "?").join(",");
+  const [items, payments] = ids.length
+    ? await Promise.all([
+        query<ItemRow>(`SELECT ${ITEM_COLS} FROM sale_items WHERE sale_id IN (${inList}) ORDER BY sort_order, id`, ids),
+        query<PaymentRow>(`SELECT ${PAYMENT_COLS} FROM sale_payments WHERE sale_id IN (${inList}) ORDER BY paid_on, id`, ids),
+      ])
+    : [[], []];
+  const sales = saleRows.map((r) =>
+    buildSale(
+      r,
+      items.filter((i) => i.sale_id === r.id),
+      payments.filter((p) => p.sale_id === r.id)
+    )
+  );
+
+  // credit history: every bill that wasn't fully paid at the counter
+  const credit: CustomerCredit = { creditPurchases: 0, paymentsReceived: 0, interestCharged: 0, outstanding: 0, history: [] };
+  for (const s of sales) {
+    if (s.credit.credit <= 0 && !s.payments.length) continue;
+    credit.creditPurchases += s.total;
+    credit.paymentsReceived += s.initialPaid + s.credit.paymentsTotal;
+    credit.interestCharged += s.credit.interestCharged;
+    credit.outstanding += s.credit.outstanding;
+    for (const e of s.credit.entries) credit.history.push({ ...e, saleId: s.id, billNo: s.billNo });
+  }
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  credit.creditPurchases = r2(credit.creditPurchases);
+  credit.paymentsReceived = r2(credit.paymentsReceived);
+  credit.interestCharged = r2(credit.interestCharged);
+  credit.outstanding = r2(credit.outstanding);
+  const order = { bill: 0, counter: 1, payment: 2, interest: 3 } as const;
+  credit.history.sort((a, b) => (a.date === b.date ? (a.saleId === b.saleId ? order[a.kind] - order[b.kind] : a.saleId - b.saleId) : a.date < b.date ? -1 : 1));
+
+  return { customer: toCustomer(rows[0]), sales, credit };
 }
 
 export async function updateCustomer(user: AppUser, id: number, body: Record<string, unknown>): Promise<Customer> {
@@ -608,15 +890,19 @@ export async function updateCustomer(user: AppUser, id: number, body: Record<str
   }
   const fields: Record<string, string> = {};
   const name = str(body.name, 120);
-  const phone = normalizePhone(str(body.phone, 30));
+  const rawPhone = str(body.phone, 30);
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  const photo = str(body.photo, 255);
   if (!name) fields.name = "Enter the customer's name.";
-  if (!isValidPhone(phone)) fields.phone = "Enter a 10-digit mobile number.";
+  if (rawPhone && !isValidPhone(phone)) fields.phone = "Enter a 10-digit mobile number, or leave it empty.";
+  if (photo && !PHOTO_RE.test(photo)) fields.photo = "Upload the photo again.";
   if (Object.keys(fields).length) throw new ApiError(422, "VALIDATION", "Please fix the highlighted fields.", fields);
   try {
-    const res = await execute("UPDATE customers SET name = ?, phone = ?, village = ?, notes = ? WHERE id = ?", [
+    const res = await execute("UPDATE customers SET name = ?, phone = ?, village = ?, photo = ?, notes = ? WHERE id = ?", [
       name,
-      phone,
+      phone || null,
       str(body.village, 160),
+      photo,
       str(body.notes, 500),
       id,
     ]);
@@ -667,7 +953,7 @@ export async function billingStats(user: AppUser, branch?: string): Promise<Bill
        ${scope ? "WHERE s.branch_id = ?" : ""} ORDER BY s.id DESC LIMIT 8`,
       bp
     ),
-    query<RowDataPacket & { id: number; name: string; phone: string; due: string }>(
+    query<RowDataPacket & { id: number; name: string; phone: string | null; due: string }>(
       `SELECT c.id, c.name, c.phone, SUM(s.total - s.amount_paid) AS due FROM sales s JOIN customers c ON c.id = s.customer_id
        WHERE s.amount_paid < s.total${b} GROUP BY c.id, c.name, c.phone ORDER BY SUM(s.total - s.amount_paid) DESC LIMIT 6`,
       bp
@@ -690,6 +976,6 @@ export async function billingStats(user: AppUser, branch?: string): Promise<Bill
     topProducts: top.map((r) => ({ productName: r.product_name, bags: n(r.bags), amount: n(r.amount) })),
     daily: days,
     recent: recent.map(toSaleRow),
-    dueCustomers: due.map((r) => ({ id: r.id, name: r.name, phone: r.phone, due: n(r.due) })),
+    dueCustomers: due.map((r) => ({ id: r.id, name: r.name, phone: r.phone ?? "", due: n(r.due) })),
   };
 }

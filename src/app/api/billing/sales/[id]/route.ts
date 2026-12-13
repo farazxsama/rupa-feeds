@@ -1,5 +1,5 @@
 import { ok, handleError, parseId, readJson, requireUser } from "@/lib/api";
-import { deleteSale, getSale, updateSale } from "@/lib/billing/repo";
+import { deleteSale, getSale, renameBill, updateSale } from "@/lib/billing/repo";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,6 +19,16 @@ export async function PUT(req: Request, { params }: Ctx) {
     return ok(await updateSale(user, parseId((await params).id), await readJson(req)));
   } catch (e) {
     return handleError(e, "billing/sales/[id] PUT");
+  }
+}
+
+/** Change only the bill number. Body: { billNo } */
+export async function PATCH(req: Request, { params }: Ctx) {
+  try {
+    const user = await requireUser();
+    return ok(await renameBill(user, parseId((await params).id), await readJson(req)));
+  } catch (e) {
+    return handleError(e, "billing/sales/[id] PATCH");
   }
 }
 
