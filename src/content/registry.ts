@@ -20,6 +20,7 @@ import {
 } from "./fields";
 import { SOCIAL_PLATFORMS, type CollectionMap, type CollectionName, type DocKey, type DocMap } from "./types";
 import { defaultDocs } from "./defaults/documents";
+import { INTEREST_METHODS } from "@/lib/billing/shared";
 import { defaultProducts } from "./defaults/products";
 import { defaultBranches, defaultCertifications, defaultGallery, defaultTestimonials, defaultVideos } from "./defaults/collections";
 
@@ -325,6 +326,9 @@ export const DOCS: { [K in DocKey]: DocDef<K> } = {
       text("title", "Bill heading", { required: true, max: 40, help: "Printed in the middle of the bill, e.g. Bill of Supply." }),
       text("signatoryLabel", "Text under the signature", { max: 60 }),
       text("footer", "Footer line", { max: 160 }),
+      select("defaultInterestMethod", "Default interest method for credit bills", INTEREST_METHODS.map((m) => ({ value: m.value, label: m.label })), {
+        help: "Pre-selected on new credit bills; the counter can change it per bill. Changing it here doesn't change bills already made.",
+      }),
       group("rupa", "Rupa Feeds bills", [
         text("name", "Brand name on the bill", { required: true, max: 60 }),
         text("tagline", "Tagline under the name", { max: 80 }),

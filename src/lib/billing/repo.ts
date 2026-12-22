@@ -11,6 +11,7 @@ import {
   creditLedger,
   formatMoney,
   isBrand,
+  isInterestMethod,
   isPaymentMode,
   isValidPhone,
   normalizePhone,
@@ -19,6 +20,7 @@ import {
   type BillingStats,
   type BrandKey,
   type Customer,
+  type InterestMethod,
   type CustomerCredit,
   type CustomerSummary,
   type Sale,
@@ -128,6 +130,7 @@ type SaleDbRow = RowDataPacket & {
   amount_paid: string;
   initial_paid: string;
   interest_rate: string;
+  interest_method: string;
   payment_mode: string;
   payment_ref: string;
   vehicle_no: string;
@@ -141,7 +144,7 @@ type SaleDbRow = RowDataPacket & {
 
 const SALE_COLS = `s.id, s.bill_no, s.brand, s.branch_id, b.title AS branch_name, s.customer_id, s.customer_name, s.customer_phone, s.customer_village,
   s.customer_photo, DATE_FORMAT(s.sale_date, '%Y-%m-%d') AS sale_ymd, s.total_bags, s.subtotal, s.discount, s.total, s.amount_paid,
-  s.initial_paid, s.interest_rate, s.payment_mode, s.payment_ref, s.vehicle_no, s.notes, s.created_by_name, s.updated_by_name, s.created_at, s.updated_at`;
+  s.initial_paid, s.interest_rate, s.interest_method, s.payment_mode, s.payment_ref, s.vehicle_no, s.notes, s.created_by_name, s.updated_by_name, s.created_at, s.updated_at`;
 
 function toSaleRow(r: SaleDbRow): SaleRow {
   const total = n(r.total);
@@ -166,6 +169,7 @@ function toSaleRow(r: SaleDbRow): SaleRow {
     initialPaid: n(r.initial_paid),
     due: Math.max(0, Math.round((total - paid) * 100) / 100),
     interestRate: n(r.interest_rate),
+    interestMethod: isInterestMethod(r.interest_method) ? r.interest_method : "simple",
     paymentMode: r.payment_mode,
     paymentRef: r.payment_ref,
     vehicleNo: r.vehicle_no,
@@ -208,7 +212,7 @@ const ITEMS_SUMMARY = `(SELECT GROUP_CONCAT(CONCAT(i.product_name, ' × ', i.bag
 function buildSale(r: SaleDbRow, items: ItemRow[], payments: PaymentRow[]): Sale {
   const { itemsSummary: _s, ...row } = toSaleRow(r);
   const pays = payments.map(toPayment);
-  const credit = creditLedger({ saleDate: row.saleDate, total: row.total, initialPaid: row.initialPaid, ratePct: row.interestRate, payments: pays, asOf: todayYmd() });
+  const credit = creditLedger({ saleDate: row.saleDate, total: row.total, initialPaid: row.initialPaid, ratePct: row.interestRate, method: row.interestMethod, payments: pays, asOf: todayYmd() });
   return { ...row, items: items.map(toItem), payments: pays, credit };
 }
 
@@ -228,6 +232,7 @@ type Clean = {
   totalPaise: number;
   paidPaise: number;
   interestRate: number;
+  interestMethod: InterestMethod;
   paymentMode: string;
   paymentRef: string;
   vehicleNo: string;
@@ -320,7 +325,10 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
 
   // monthly interest — only for credit bills
   let interestRate = 0;
+  let interestMethod: InterestMethod = "simple";
   if (paymentMode === "credit") {
+    if (input.interestMethod !== undefined && input.interestMethod !== "" && !isInterestMethod(input.interestMethod)) fields.interestMethod = "Choose how interest is worked out.";
+    else if (isInterestMethod(input.interestMethod)) interestMethod = input.interestMethod;
     const r = input.interestRate === "" || input.interestRate === null || input.interestRate === undefined ? 0 : Number(input.interestRate);
     if (!Number.isFinite(r) || r < 0 || r > MAX_INTEREST) fields.interestRate = `Enter the monthly interest between 0 and ${MAX_INTEREST}%.`;
     else interestRate = Math.round(r * 100) / 100;
@@ -342,6 +350,7 @@ function validateSale(user: AppUser, body: Record<string, unknown>, fixedBranch?
     totalPaise,
     paidPaise,
     interestRate,
+    interestMethod,
     paymentMode,
     paymentRef: paymentMode === "cash" || paymentMode === "credit" ? "" : str(input.paymentRef, 64),
     vehicleNo: str(input.vehicleNo, 20).toUpperCase(),
@@ -424,8 +433,8 @@ const dupBillNo = (e: unknown) =>
  * having paid more than they owe, or payments dated before the bill.
  */
 async function syncPaid(tx: Tx, saleId: number, field: "amount" | "total" = "amount") {
-  const [s] = await tx.query<RowDataPacket & { ymd: string; total: string; initial_paid: string; interest_rate: string }>(
-    "SELECT DATE_FORMAT(sale_date, '%Y-%m-%d') AS ymd, total, initial_paid, interest_rate FROM sales WHERE id = ?",
+  const [s] = await tx.query<RowDataPacket & { ymd: string; total: string; initial_paid: string; interest_rate: string; interest_method: string }>(
+    "SELECT DATE_FORMAT(sale_date, '%Y-%m-%d') AS ymd, total, initial_paid, interest_rate, interest_method FROM sales WHERE id = ?",
     [saleId]
   );
   const pays = (await tx.query<PaymentRow>(`SELECT ${PAYMENT_COLS} FROM sale_payments WHERE sale_id = ?`, [saleId])).map(toPayment);
@@ -434,7 +443,7 @@ async function syncPaid(tx: Tx, saleId: number, field: "amount" | "total" = "amo
       ? new ApiError(422, "VALIDATION", "Some payments for this bill are dated before the new bill date.", { saleDate: "Payments were received before this date." })
       : new ApiError(422, "VALIDATION", "The payment date can't be before the bill date.", { paidOn: "The payment date can't be before the bill date." });
   }
-  const l = creditLedger({ saleDate: s.ymd, total: n(s.total), initialPaid: n(s.initial_paid), ratePct: n(s.interest_rate), payments: pays, asOf: todayYmd() });
+  const l = creditLedger({ saleDate: s.ymd, total: n(s.total), initialPaid: n(s.initial_paid), ratePct: n(s.interest_rate), method: s.interest_method, payments: pays, asOf: todayYmd() });
   if (l.overpaid > 0) {
     const msg =
       field === "total"
@@ -456,8 +465,8 @@ export async function createSale(user: AppUser, body: Record<string, unknown>): 
     try {
       const res = await tx.execute(
         `INSERT INTO sales (bill_no, brand, branch_id, customer_id, customer_name, customer_phone, customer_village, customer_photo, sale_date, total_bags,
-          subtotal, discount, total, amount_paid, initial_paid, interest_rate, payment_mode, payment_ref, vehicle_no, notes, created_by, created_by_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          subtotal, discount, total, amount_paid, initial_paid, interest_rate, interest_method, payment_mode, payment_ref, vehicle_no, notes, created_by, created_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           billNo,
           v.brand,
@@ -475,6 +484,7 @@ export async function createSale(user: AppUser, body: Record<string, unknown>): 
           v.paidPaise / 100,
           v.paidPaise / 100,
           v.interestRate,
+          v.interestMethod,
           v.paymentMode,
           v.paymentRef,
           v.vehicleNo,
@@ -503,7 +513,7 @@ export async function updateSale(user: AppUser, id: number, body: Record<string,
     try {
       await tx.execute(
         `UPDATE sales SET bill_no = ?, brand = ?, branch_id = ?, customer_id = ?, customer_name = ?, customer_phone = ?, customer_village = ?, customer_photo = ?,
-          sale_date = ?, total_bags = ?, subtotal = ?, discount = ?, total = ?, initial_paid = ?, interest_rate = ?, payment_mode = ?, payment_ref = ?,
+          sale_date = ?, total_bags = ?, subtotal = ?, discount = ?, total = ?, initial_paid = ?, interest_rate = ?, interest_method = ?, payment_mode = ?, payment_ref = ?,
           vehicle_no = ?, notes = ?, updated_by_name = ?
          WHERE id = ?`,
         [
@@ -522,6 +532,7 @@ export async function updateSale(user: AppUser, id: number, body: Record<string,
           v.totalPaise / 100,
           v.paidPaise / 100,
           v.interestRate,
+          v.interestMethod,
           v.paymentMode,
           v.paymentRef,
           v.vehicleNo,
@@ -625,7 +636,7 @@ export async function payCustomer(user: AppUser, customerId: number, body: Recor
     .filter((s) => s.saleDate <= p.paidOn)
     .map((s) => ({
       s,
-      owed: Math.round(creditLedger({ saleDate: s.saleDate, total: s.total, initialPaid: s.initialPaid, ratePct: s.interestRate, payments: s.payments, asOf: p.paidOn }).outstanding * 100),
+      owed: Math.round(creditLedger({ saleDate: s.saleDate, total: s.total, initialPaid: s.initialPaid, ratePct: s.interestRate, method: s.interestMethod, payments: s.payments, asOf: p.paidOn }).outstanding * 100),
     }))
     .filter((x) => x.owed > 0)
     .sort((a, b) => (a.s.saleDate === b.s.saleDate ? a.s.id - b.s.id : a.s.saleDate < b.s.saleDate ? -1 : 1));

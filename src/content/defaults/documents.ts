@@ -278,6 +278,7 @@ const billing: BillSettings = {
   title: "Bill of Supply",
   signatoryLabel: "Authorised Signatory",
   footer: "Thank you for your business.",
+  defaultInterestMethod: "simple",
   rupa: { name: "RUPA FEEDS", tagline: "Best Feed, Best Growth", gstin: "37BFCPS465K1ZZ", logo: "/img/rupa-logo.png", stamp: "" },
   rk: { name: "RK FEEDS", tagline: "", gstin: "37BSWPN9330F1Z4", logo: "/img/rk-feeds-logo.png", stamp: "" },
 };

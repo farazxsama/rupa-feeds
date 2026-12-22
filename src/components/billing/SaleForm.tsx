@@ -15,6 +15,7 @@ import { invalidateBillingMeta, useBillingMeta } from "./useBillingMeta";
 import {
   BRANDS,
   COUNTER_MODES,
+  INTEREST_METHODS,
   MAX_INTEREST,
   MAX_ITEMS,
   PAYMENT_MODES,
@@ -24,6 +25,8 @@ import {
   formatMoney,
   formatNumber,
   formatPhone,
+  interestMethodShort,
+  isInterestMethod,
   normalizePhone,
   toPaise,
   type BrandKey,
@@ -65,6 +68,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
   const [paid, setPaid] = useState("");
   const [paidTouched, setPaidTouched] = useState(false);
   const [interest, setInterest] = useState("");
+  const [interestMethod, setInterestMethod] = useState("");
   const [paymentRef, setPaymentRef] = useState("");
   const [vehicleNo, setVehicleNo] = useState("");
   const [notes, setNotes] = useState("");
@@ -119,6 +123,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
       setPaid(String(s.initialPaid));
       setPaidTouched(true);
       setInterest(s.interestRate ? String(s.interestRate) : "");
+      setInterestMethod(s.interestMethod);
       setPaymentRef(s.paymentRef);
       setVehicleNo(s.vehicleNo);
       setNotes(s.notes);
@@ -221,6 +226,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
     setPaid("");
     setPaidTouched(false);
     setInterest("");
+    setInterestMethod("");
     setPaymentRef("");
     setVehicleNo("");
     setNotes("");
@@ -246,6 +252,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
       discount: discount || 0,
       amountPaid: paidTouched ? paid || 0 : null,
       interestRate: mode === "credit" ? interest || 0 : 0,
+      interestMethod: mode === "credit" ? method : undefined,
       paymentMode: mode,
       paymentRef,
       vehicleNo,
@@ -313,6 +320,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
   const err = (k: string) => errors[k] || undefined;
   const modes = mode === "card" ? [...COUNTER_MODES, PAYMENT_MODES.find((m) => m.value === "card")!] : COUNTER_MODES;
   const laterPaid = original ? original.credit.paymentsTotal : 0;
+  const method = interestMethod || (isInterestMethod(meta?.settings.defaultInterestMethod) ? meta!.settings.defaultInterestMethod : "simple");
 
   return (
     <form onSubmit={submit} onKeyDown={onKeyDown} noValidate aria-busy={loading || !meta}>
@@ -645,7 +653,15 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                     value={interest}
                     onChange={(v) => setInterest(v.replace(/[^\d.]/g, ""))}
                     error={err("interestRate")}
-                    hint={`Charged every month on the unpaid balance (0 – ${MAX_INTEREST}%). Leave empty for no interest.`}
+                    hint={`Per month (0 – ${MAX_INTEREST}%). Leave empty for no interest.`}
+                  />
+                  <Dropdown
+                    className="mt-3"
+                    label="How interest is worked out"
+                    value={method}
+                    onChange={setInterestMethod}
+                    error={err("interestMethod")}
+                    options={INTEREST_METHODS.map((m) => ({ value: m.value, label: m.label, hint: m.hint }))}
                   />
                 </div>
               )}
@@ -738,7 +754,7 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                   <>
                     {" "}
                     · {saved.paymentMode === "credit" ? "On credit" : "Due"} <strong className="text-amber-700">{formatMoney(saved.due)}</strong>
-                    {saved.interestRate > 0 && ` at ${saved.interestRate}%/month`}
+                    {saved.interestRate > 0 && ` at ${saved.interestRate}%/month (${interestMethodShort(saved.interestMethod)})`}
                   </>
                 ) : (
                   " · Paid in full"

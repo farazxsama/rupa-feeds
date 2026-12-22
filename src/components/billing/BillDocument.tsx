@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { forwardRef } from "react";
-import { amountInWords, formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type BillSettings, type BillingBranch, type BrandInfo, type Sale } from "@/lib/billing/shared";
+import { amountInWords, interestMethodShort, formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type BillSettings, type BillingBranch, type BrandInfo, type Sale } from "@/lib/billing/shared";
 
 /**
  * The bill as printed / downloaded: brand letterhead (Rupa Feeds or RK Feeds)
@@ -63,7 +63,7 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
         <div className="text-right">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-400">Payment</p>
           <p className="mt-1 text-[14px] font-semibold">{paymentLabel(sale.paymentMode)}</p>
-          {sale.paymentMode === "credit" && sale.interestRate > 0 && <p className="text-zinc-600">Interest {sale.interestRate}% per month on the balance</p>}
+          {sale.paymentMode === "credit" && sale.interestRate > 0 && <p className="text-zinc-600">Interest {sale.interestRate}% per month ({interestMethodShort(sale.interestMethod)}) on the balance</p>}
           {sale.paymentRef && <p className="text-zinc-600">Ref: {sale.paymentRef}</p>}
           {sale.vehicleNo && <p className="text-zinc-600">Vehicle: {sale.vehicleNo}</p>}
         </div>

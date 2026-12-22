@@ -201,6 +201,7 @@ CREATE TABLE IF NOT EXISTS `sales` (
   `amount_paid`     DECIMAL(12,2) NOT NULL DEFAULT 0,
   `initial_paid`    DECIMAL(12,2) NOT NULL DEFAULT 0,
   `interest_rate`   DECIMAL(5,2)  NOT NULL DEFAULT 0,
+  `interest_method` VARCHAR(10)   NOT NULL DEFAULT 'simple',
   `payment_mode`    VARCHAR(20)   NOT NULL,
   `payment_ref`     VARCHAR(64)   NOT NULL DEFAULT '',
   `vehicle_no`      VARCHAR(20)   NOT NULL DEFAULT '',

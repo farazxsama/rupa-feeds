@@ -14,7 +14,7 @@ import { PhotoUpload } from "./controls";
 import { LedgerTable } from "./LedgerTable";
 import { PaymentModal, type PaymentDraft } from "./PaymentModal";
 import { useBillingMeta } from "./useBillingMeta";
-import { formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type CustomerCredit, type CustomerSummary, type Sale } from "@/lib/billing/shared";
+import { interestMethodShort, formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type CustomerCredit, type CustomerSummary, type Sale } from "@/lib/billing/shared";
 
 type Data = { customer: CustomerSummary; sales: Sale[]; credit: CustomerCredit };
 
@@ -210,7 +210,7 @@ export default function CustomerProfile({ id }: { id: number }) {
                     <p className="font-semibold tabular-nums text-slate-900">{formatMoney(s.total)}</p>
                     <p className="text-[12px] text-slate-500">
                       {paymentLabel(s.paymentMode)}
-                      {s.interestRate > 0 && ` · ${s.interestRate}%/mo`}
+                      {s.interestRate > 0 && ` · ${s.interestRate}%/mo ${interestMethodShort(s.interestMethod)}`}
                     </p>
                   </div>
                   {s.credit.outstanding > 0 && <Badge tone="amber">Due {formatMoney(s.credit.outstanding)}</Badge>}

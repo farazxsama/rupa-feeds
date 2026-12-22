@@ -37,7 +37,7 @@ export type BillingBranch = { id: number; name: string; address: string; billAdd
 
 /** Bill letterhead per brand (Admin → Bill settings). */
 export type BrandInfo = { name: string; tagline: string; gstin: string; logo: string; stamp: string };
-export type BillSettings = { title: string; signatoryLabel: string; footer: string; rupa: BrandInfo; rk: BrandInfo };
+export type BillSettings = { title: string; signatoryLabel: string; footer: string; defaultInterestMethod: string; rupa: BrandInfo; rk: BrandInfo };
 
 export type Customer = { id: number; name: string; phone: string; village: string; photo: string; notes: string; createdAt: string };
 
@@ -70,6 +70,7 @@ export type CreditSummary = {
   /** Amount put on credit at billing (total − paid at the counter). */
   credit: number;
   ratePct: number;
+  method: InterestMethod;
   interestCharged: number;
   interestPaid: number;
   principalPaid: number;
@@ -107,6 +108,7 @@ export type Sale = {
   /** Principal still unpaid (interest not included). */
   due: number;
   interestRate: number;
+  interestMethod: InterestMethod;
   paymentMode: string;
   paymentRef: string;
   vehicleNo: string;
@@ -138,6 +140,7 @@ export type SaleInput = {
   discount?: number | string;
   amountPaid?: number | string | null;
   interestRate?: number | string | null;
+  interestMethod?: string;
   paymentMode: string;
   paymentRef?: string;
   vehicleNo?: string;
@@ -269,14 +272,41 @@ export function addMonths(ymd: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
+/** How a credit bill's monthly interest is worked out (chosen per bill; default in Bill settings). */
+export const INTEREST_METHODS = [
+  { value: "simple", label: "Monthly on the bill date (simple)", short: "simple", hint: "Every month on the bill's date, on the unpaid principal only." },
+  { value: "compound", label: "Monthly on the bill date (compound)", short: "compound", hint: "Every month on the bill's date; unpaid interest also earns interest." },
+  { value: "calendar", label: "On the 1st of every month", short: "from the 1st of each month", hint: "Charged on the 1st for the month gone; the bill's first month is counted by days." },
+  { value: "daily", label: "Day-wise", short: "day-wise", hint: "For the exact days the money is unpaid (a month = 30 days)." },
+] as const;
+export type InterestMethod = (typeof INTEREST_METHODS)[number]["value"];
+export const isInterestMethod = (v: unknown): v is InterestMethod => INTEREST_METHODS.some((m) => m.value === v);
+export const interestMethodShort = (v: string) => INTEREST_METHODS.find((m) => m.value === v)?.short ?? "simple";
+
+const daysBetween = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 86400000));
+const daysInMonth = (ymd: string) => {
+  const [y, m] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+};
+/** 1st of the month after the given date. */
+const firstOfNextMonth = (ymd: string) => {
+  const [y, m] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+};
+
 /**
  * Credit ledger of one bill, rebuilt from the bill and its payments (so editing
- * a date or amount simply recalculates everything).
+ * a date, amount, rate or method simply recalculates everything).
  *
  * - The credit is the bill total minus what was paid at the counter.
- * - On every monthly anniversary of the bill date, simple interest of
- *   `ratePct`% is charged on the principal still outstanding that day
- *   (at the end of the day: paying on the anniversary avoids that month's interest).
+ * - `ratePct`% per month, worked out by `method`:
+ *   - simple:   on every monthly anniversary of the bill date, on the unpaid principal;
+ *   - compound: same dates, on the unpaid principal + unpaid interest;
+ *   - calendar: on the 1st of every month for the month gone, on the unpaid
+ *               principal; the bill's first (part) month is counted by days;
+ *   - daily:    for the exact days the principal was unpaid (month = 30 days),
+ *               posted on each monthly anniversary, on each payment and up to today.
+ * - A charge falls at the end of its day, so paying on that day avoids it.
  * - A payment first clears unpaid interest, then principal.
  */
 export function creditLedger(input: {
@@ -284,13 +314,16 @@ export function creditLedger(input: {
   total: number;
   initialPaid: number;
   ratePct: number;
+  method?: string;
   payments: { id: number; paidOn: string; amount: number }[];
   asOf: string;
 }): CreditSummary {
   const P = (v: number) => Math.round(v * 100);
+  const method: InterestMethod = isInterestMethod(input.method) ? input.method : "simple";
   const total = P(input.total);
   const initial = Math.min(P(input.initialPaid), total);
   const rate = Math.max(0, input.ratePct || 0);
+  const start = input.saleDate;
   let principal = total - initial;
   let interestDue = 0;
   let interestCharged = 0;
@@ -300,22 +333,37 @@ export function creditLedger(input: {
   const entries: LedgerEntry[] = [];
   const bal = () => (Math.max(principal, 0) + interestDue) / 100;
 
-  entries.push({ date: input.saleDate, kind: "bill", amount: total / 100, balance: total / 100 });
-  if (initial > 0) entries.push({ date: input.saleDate, kind: "counter", amount: initial / 100, balance: bal() });
+  entries.push({ date: start, kind: "bill", amount: total / 100, balance: total / 100 });
+  if (initial > 0) entries.push({ date: start, kind: "counter", amount: initial / 100, balance: bal() });
 
+  const valid = ymdOk(start);
   let k = 1;
-  let next = ymdOk(input.saleDate) ? addMonths(input.saleDate, 1) : "9999-12-31";
+  const chargeDate = (i: number) => (!valid ? "9999-12-31" : method === "calendar" ? addMonths(firstOfNextMonth(start), i - 1) : addMonths(start, i));
+  let next = chargeDate(1);
+  let accruedTo = start; // daily: interest counted up to this date
+
+  const post = (date: string, paise: number) => {
+    const amt = Math.round(paise);
+    if (amt <= 0) return;
+    interestDue += amt;
+    interestCharged += amt;
+    entries.push({ date, kind: "interest", amount: amt / 100, balance: bal() });
+  };
+  /** Daily method: interest for the days since the last posting. */
+  const accrue = (to: string) => {
+    if (method !== "daily" || to <= accruedTo) return;
+    if (principal > 0 && rate > 0) post(to, (principal * rate * daysBetween(accruedTo, to)) / 100 / 30);
+    accruedTo = to;
+  };
   const charge = () => {
     if (principal > 0 && rate > 0) {
-      const amt = Math.round((principal * rate) / 100);
-      if (amt > 0) {
-        interestDue += amt;
-        interestCharged += amt;
-        entries.push({ date: next, kind: "interest", amount: amt / 100, balance: bal() });
-      }
+      if (method === "daily") accrue(next);
+      else if (method === "compound") post(next, ((principal + interestDue) * rate) / 100);
+      else if (method === "calendar" && k === 1) post(next, (((principal * rate) / 100) * daysBetween(start, next)) / daysInMonth(start));
+      else post(next, (principal * rate) / 100);
     }
     k += 1;
-    next = addMonths(input.saleDate, k);
+    next = chargeDate(k);
   };
   const chargeUntil = (limit: string) => {
     // interest stops once the principal is cleared; cap at 50 years of months
@@ -325,6 +373,7 @@ export function creditLedger(input: {
   const pays = [...input.payments].sort((a, b) => (a.paidOn === b.paidOn ? a.id - b.id : a.paidOn < b.paidOn ? -1 : 1));
   for (const p of pays) {
     chargeUntil(p.paidOn);
+    accrue(p.paidOn);
     const amt = P(p.amount);
     const toInterest = Math.min(amt, interestDue);
     const toPrincipal = amt - toInterest;
@@ -335,13 +384,13 @@ export function creditLedger(input: {
     paymentsTotal += amt;
     entries.push({ date: p.paidOn, kind: "payment", amount: amt / 100, toInterest: toInterest / 100, toPrincipal: toPrincipal / 100, paymentId: p.id, balance: bal() });
   }
-  // a month's interest is charged at the end of its anniversary day, so a
-  // payment on that day (or "outstanding as of" that day) comes before it
   chargeUntil(input.asOf);
+  accrue(input.asOf);
 
   return {
     credit: (total - initial) / 100,
     ratePct: rate,
+    method,
     interestCharged: interestCharged / 100,
     interestPaid: interestPaid / 100,
     principalPaid: principalPaid / 100,
@@ -352,6 +401,7 @@ export function creditLedger(input: {
     overpaid: Math.max(-principal, 0) / 100,
     nextInterestOn: rate > 0 && principal > 0 ? next : null,
     entries,
+
   };
 }
 

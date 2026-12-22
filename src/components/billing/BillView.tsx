@@ -14,7 +14,7 @@ import { BillDocument } from "./BillDocument";
 import { PaymentModal, type PaymentDraft } from "./PaymentModal";
 import { LedgerTable } from "./LedgerTable";
 import { downloadPdf } from "./pdf";
-import { BRANDS, formatDay, formatMoney, formatPhone, type Sale } from "@/lib/billing/shared";
+import { BRANDS, INTEREST_METHODS, interestMethodShort, formatDay, formatMoney, formatPhone, type Sale } from "@/lib/billing/shared";
 
 /** One bill: printable / downloadable bill of supply + actions + payment and interest ledger. */
 export default function BillView({ id, autoPrint }: { id: number; autoPrint?: boolean }) {
@@ -166,7 +166,7 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
           </span>
         </Link>
         <Badge tone={sale.brand === "rk" ? "orange" : "teal"}>{BRANDS.find((b) => b.value === sale.brand)?.label}</Badge>
-        {sale.paymentMode === "credit" && <Badge tone="violet">Credit{sale.interestRate > 0 ? ` · ${sale.interestRate}%/month` : ""}</Badge>}
+        {sale.paymentMode === "credit" && <Badge tone="violet">Credit{sale.interestRate > 0 ? ` · ${sale.interestRate}%/month · ${interestMethodShort(sale.interestMethod)}` : ""}</Badge>}
         {c.outstanding > 0 ? <Badge tone="amber">Due {formatMoney(c.outstanding)}</Badge> : <Badge tone="green">Paid in full</Badge>}
         <button
           type="button"
@@ -196,8 +196,8 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
             <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
               <Percent size={16} className="text-dash-700" aria-hidden="true" /> Payments & interest
               <InfoTip label="How interest works">
-                Interest is added at the end of each monthly anniversary of the bill date, on the balance (principal) still unpaid that day — a payment made by that day avoids it. A payment first
-                clears interest, then the balance. Editing a payment or the bill recalculates everything.
+                {INTEREST_METHODS.find((m) => m.value === sale.interestMethod)?.hint} Interest falls at the end of its day, so a payment made that day avoids it. A payment first clears interest, then the
+                balance. Editing a payment or the bill recalculates everything.
               </InfoTip>
             </h2>
             {c.nextInterestOn && <span className="text-[12.5px] text-slate-500">Next interest on {formatDay(c.nextInterestOn)}</span>}
@@ -205,7 +205,7 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
           <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-4">
             {[
               { label: "On credit", value: formatMoney(c.credit) },
-              { label: "Interest charged", value: formatMoney(c.interestCharged), sub: sale.interestRate ? `${sale.interestRate}% per month` : "No interest" },
+              { label: "Interest charged", value: formatMoney(c.interestCharged), sub: sale.interestRate ? `${sale.interestRate}% per month · ${interestMethodShort(sale.interestMethod)}` : "No interest" },
               { label: "Received later", value: formatMoney(c.paymentsTotal), sub: `${sale.payments.length} payment${sale.payments.length === 1 ? "" : "s"}` },
               { label: "Outstanding", value: formatMoney(c.outstanding), warn: c.outstanding > 0, sub: c.interestDue > 0 ? `incl. ${formatMoney(c.interestDue)} interest` : undefined },
             ].map((t) => (
