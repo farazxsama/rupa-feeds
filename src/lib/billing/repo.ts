@@ -505,7 +505,15 @@ export async function createSale(user: AppUser, body: Record<string, unknown>): 
 export async function updateSale(user: AppUser, id: number, body: Record<string, unknown>): Promise<Sale> {
   requireDb();
   const existing = await getSale(user, id); // also enforces the branch scope
+  if (existing.paymentMode !== "credit") {
+    throw new ApiError(409, "LOCKED", "Only credit bills can be edited. Paid bills are final — ask the super admin to delete and re-create it if it's wrong.");
+  }
   const v = validateSale(user, { customerId: existing.customerId, ...body }, existing.branchId);
+  if (v.paymentMode !== "credit") {
+    throw new ApiError(422, "VALIDATION", "A credit bill stays a credit bill. To take the money, use “Mark as paid” or “Part payment” on the bill.", {
+      paymentMode: "Use “Mark as paid” on the bill instead.",
+    });
+  }
   if (user.role === "staff" && v.branchId !== existing.branchId) throw notFound();
   await assertBranch(v.branchId);
   await transaction(async (tx) => {
@@ -794,9 +802,8 @@ const CUSTOMER_AGG = `c.id, c.name, c.phone, c.village, c.photo, c.notes, c.crea
   COALESCE(SUM(GREATEST(s.total - s.amount_paid, 0)), 0) AS due, DATE_FORMAT(MAX(s.sale_date), '%Y-%m-%d') AS last_purchase`;
 
 /**
- * Search by name, village or phone. Staff see customers who bought at their
- * branch, plus an exact 10-digit phone match from anywhere (so a customer
- * new to this branch is still recognised), with history from their branch only.
+ * Search by name, village or phone. Staff only see customers who bought at
+ * their branch, with history from their branch only.
  */
 export async function searchCustomers(user: AppUser, rawQ: string, opts: { limit?: number; branch?: string; dueOnly?: boolean } = {}): Promise<CustomerSummary[]> {
   requireDb();
@@ -821,12 +828,8 @@ export async function searchCustomers(user: AppUser, rawQ: string, opts: { limit
     }
   }
   const having: string[] = [];
-  if (scope && user.role === "staff") {
-    if (isPhone && isValidPhone(phone)) {
-      having.push("(COUNT(s.id) > 0 OR c.phone = ?)");
-      params.push(phone);
-    } else having.push("COUNT(s.id) > 0");
-  } else if (scope) having.push("COUNT(s.id) > 0");
+  // staff (and a super admin filtering by branch) only see customers who bought at that branch
+  if (scope) having.push("COUNT(s.id) > 0");
   if (opts.dueOnly) having.push("COALESCE(SUM(GREATEST(s.total - s.amount_paid, 0)), 0) > 0");
 
   const rows = await query<CustomerDbRow>(
@@ -849,7 +852,7 @@ export async function getCustomer(user: AppUser, id: number): Promise<{ customer
     `SELECT ${CUSTOMER_AGG} FROM customers c LEFT JOIN sales s ON s.customer_id = c.id${scope ? " AND s.branch_id = ?" : ""} WHERE c.id = ? GROUP BY c.id`,
     scope ? [scope, id] : [id]
   );
-  if (!rows.length) throw new ApiError(404, "NOT_FOUND", "That customer doesn't exist.");
+  if (!rows.length || (user.role === "staff" && !Number(rows[0].bills))) throw new ApiError(404, "NOT_FOUND", "That customer doesn't exist at your branch.");
   const saleRows = await query<SaleDbRow>(
     `SELECT ${SALE_COLS} FROM sales s LEFT JOIN branches b ON b.id = s.branch_id
      WHERE s.customer_id = ?${scope ? " AND s.branch_id = ?" : ""} ORDER BY s.sale_date DESC, s.id DESC LIMIT 300`,
@@ -886,7 +889,7 @@ export async function getCustomer(user: AppUser, id: number): Promise<{ customer
   credit.paymentsReceived = r2(credit.paymentsReceived);
   credit.interestCharged = r2(credit.interestCharged);
   credit.outstanding = r2(credit.outstanding);
-  const order = { bill: 0, counter: 1, payment: 2, interest: 3 } as const;
+  const order = { bill: 0, counter: 1, interest: 2, payment: 3 } as const;
   credit.history.sort((a, b) => (a.date === b.date ? (a.saleId === b.saleId ? order[a.kind] - order[b.kind] : a.saleId - b.saleId) : a.date < b.date ? -1 : 1));
 
   return { customer: toCustomer(rows[0]), sales, credit };

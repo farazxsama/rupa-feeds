@@ -8,7 +8,8 @@ import { Dropdown } from "@/components/dashboard/Dropdown";
 import { PAYMENT_ICONS } from "./controls";
 import { RECEIPT_MODES, formatMoney } from "@/lib/billing/shared";
 
-export type PaymentDraft = { id?: number; amount: string; paidOn: string; mode: string; note: string };
+/** `full`: "mark as paid" — the amount follows the full balance on the chosen date. */
+export type PaymentDraft = { id?: number; amount: string; paidOn: string; mode: string; note: string; full?: boolean };
 
 /** Add or correct a payment (amount, date, mode, note). `onSave` throws to show errors. */
 export function PaymentModal({
@@ -19,6 +20,7 @@ export function PaymentModal({
   minDate,
   context,
   fullAmount,
+  fullAmountOn,
   title,
 }: {
   draft: PaymentDraft | null;
@@ -28,6 +30,8 @@ export function PaymentModal({
   minDate?: string;
   context?: ReactNode;
   fullAmount?: number;
+  /** Full balance as of a date (interest depends on the payment date). */
+  fullAmountOn?: (date: string) => number;
   title?: string;
 }) {
   const [d, setD] = useState<PaymentDraft>({ amount: "", paidOn: today, mode: "cash", note: "" });
@@ -35,9 +39,12 @@ export function PaymentModal({
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const fullOn = (date: string) => (fullAmountOn ? fullAmountOn(date) : (fullAmount ?? 0));
+  const full = fullOn(d.paidOn);
+
   useEffect(() => {
     if (draft) {
-      setD(draft);
+      setD(draft.full ? { ...draft, amount: String(fullOn(draft.paidOn)) } : draft);
       setErrs({});
       setFormErr(null);
     }
@@ -69,7 +76,7 @@ export function PaymentModal({
             Cancel
           </Button>
           <Button onClick={() => void save()} loading={busy}>
-            {draft?.id ? "Save changes" : "Save payment"}
+            {draft?.id ? "Save changes" : d.full ? "Mark as paid" : "Save payment"}
           </Button>
         </>
       }
@@ -91,17 +98,21 @@ export function PaymentModal({
             prefix="₹"
             autoFocus
             value={d.amount}
-            onChange={(v) => setD({ ...d, amount: v.replace(/[^\d.]/g, "") })}
+            onChange={(v) => setD({ ...d, amount: v.replace(/[^\d.]/g, ""), full: false })}
             error={errs.amount}
             hint={
-              fullAmount && fullAmount > 0 ? (
-                <button type="button" className="font-semibold text-dash-700 hover:underline" onClick={() => setD({ ...d, amount: String(fullAmount) })}>
-                  Full amount ({formatMoney(fullAmount)})
-                </button>
+              full > 0 ? (
+                d.full && d.amount === String(full) ? (
+                  <span className="text-slate-500">Full balance on this date — the bill will be marked paid.</span>
+                ) : (
+                  <button type="button" className="font-semibold text-dash-700 hover:underline" onClick={() => setD({ ...d, amount: String(full), full: true })}>
+                    Full amount ({formatMoney(full)})
+                  </button>
+                )
               ) : undefined
             }
           />
-          <TextInput label="Payment date" type="date" name="paidOn" min={minDate} max={today} value={d.paidOn} onChange={(v) => setD({ ...d, paidOn: v })} error={errs.paidOn} />
+          <TextInput label="Payment date" type="date" name="paidOn" min={minDate} max={today} value={d.paidOn} onChange={(v) => setD({ ...d, paidOn: v, ...(d.full && v ? { amount: String(fullOn(v)) } : {}) })} error={errs.paidOn} />
           <Dropdown
             label="Received by"
             value={d.mode}

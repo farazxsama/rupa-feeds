@@ -306,7 +306,8 @@ const firstOfNextMonth = (ymd: string) => {
  *               principal; the bill's first (part) month is counted by days;
  *   - daily:    for the exact days the principal was unpaid (month = 30 days),
  *               posted on each monthly anniversary, on each payment and up to today.
- * - A charge falls at the end of its day, so paying on that day avoids it.
+ * - A month's interest is due on its date: a payment made that day includes it
+ *   (bill on 1 Jan, paid on 1 Feb at 2% → total + 2%).
  * - A payment first clears unpaid interest, then principal.
  */
 export function creditLedger(input: {
@@ -367,7 +368,7 @@ export function creditLedger(input: {
   };
   const chargeUntil = (limit: string) => {
     // interest stops once the principal is cleared; cap at 50 years of months
-    while (rate > 0 && principal > 0 && k < 600 && next < limit) charge();
+    while (rate > 0 && principal > 0 && k < 600 && next <= limit) charge();
   };
 
   const pays = [...input.payments].sort((a, b) => (a.paidOn === b.paidOn ? a.id - b.id : a.paidOn < b.paidOn ? -1 : 1));

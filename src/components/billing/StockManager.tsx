@@ -164,8 +164,8 @@ export default function StockManager() {
       <PageHeader
         eyebrow={isSuper ? "All branches" : meta.user.branchName ?? "Your branch"}
         title="Stock"
-        description={isSuper ? "Feed types for the counter and the bags in stock at each branch. Bills take bags out automatically." : "Bags in stock at your branch. Stock is added by the super admin; your bills take bags out automatically."}
-        info="Stock in hand = stock received or counted − bags sold on bills. Editing or deleting a bill puts the bags back automatically. Red means out of stock, amber means fewer than 10 bags."
+        description={isSuper ? "Feed types for the counter and the bags in stock at each branch. Bills take bags out automatically." : "Bags in stock at your branch. Add the bags you receive; your bills take bags out automatically. Feed types are managed by the super admin."}
+        info="Stock in hand = stock received or counted − bags sold on bills made after the feed's first stock entry at that branch. Editing or deleting a bill puts the bags back automatically. Red means out of stock, amber means fewer than 10 bags."
         actions={
           isSuper ? (
             <>
@@ -176,6 +176,10 @@ export default function StockManager() {
                 Add stock
               </Button>
             </>
+          ) : data.catalogue.length ? (
+            <Button icon={<PackagePlus size={16} aria-hidden="true" />} onClick={() => openStock(undefined, meta.user.branchId ?? undefined)}>
+              Add stock received
+            </Button>
           ) : undefined
         }
       />
@@ -236,7 +240,7 @@ export default function StockManager() {
                         <td className="py-3 pr-4 text-right tabular-nums text-slate-600">{p.rate ? formatMoney(p.rate) : "—"}</td>
                         {cols.map((b) => (
                           <td key={b.id} className="py-2 pr-4 text-right">
-                            {isSuper ? (
+                            {isSuper || b.id === meta.user.branchId ? (
                               <button type="button" onClick={() => openStock(p, b.id)} className="rounded-lg hover:ring-1 hover:ring-slate-300" title={`Add stock at ${b.name}`}>
                                 {cell(p.stock[b.id] ?? 0)}
                               </button>
@@ -374,7 +378,7 @@ export default function StockManager() {
       <Modal
         open={!!stock}
         onClose={() => !busy && setStock(null)}
-        title="Add stock"
+        title={isSuper ? "Add stock" : "Add stock received"}
         footer={
           <>
             <Button variant="secondary" onClick={() => setStock(null)} disabled={busy}>
@@ -394,6 +398,7 @@ export default function StockManager() {
               void saveStock();
             }}
           >
+            {isSuper && (
             <div className="sm:col-span-2">
               <span className="mb-1.5 block text-[13px] font-semibold text-slate-700">What happened?</span>
               <div role="radiogroup" className="grid grid-cols-2 gap-2">
@@ -417,7 +422,12 @@ export default function StockManager() {
                 ))}
               </div>
             </div>
-            <Dropdown label="Branch" placeholder="Choose a branch…" value={stock.branchId} onChange={(v) => setStock({ ...stock, branchId: v })} error={errs.branchId} options={branches.map((b) => ({ value: String(b.id), label: b.name }))} />
+            )}
+            {isSuper ? (
+              <Dropdown label="Branch" placeholder="Choose a branch…" value={stock.branchId} onChange={(v) => setStock({ ...stock, branchId: v })} error={errs.branchId} options={branches.map((b) => ({ value: String(b.id), label: b.name }))} />
+            ) : (
+              <TextInput label="Branch" name="branch" value={meta.user.branchName ?? ""} onChange={() => undefined} disabled />
+            )}
             <Dropdown
               label="Feed type"
               placeholder="Choose a feed…"

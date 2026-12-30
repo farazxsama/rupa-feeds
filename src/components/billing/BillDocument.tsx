@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { forwardRef } from "react";
-import { amountInWords, interestMethodShort, formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type BillSettings, type BillingBranch, type BrandInfo, type Sale } from "@/lib/billing/shared";
+import { amountInWords, formatDay, formatMoney, formatNumber, formatPhone, paymentLabel, type BillSettings, type BillingBranch, type BrandInfo, type Sale } from "@/lib/billing/shared";
 
 /**
  * The bill as printed / downloaded: brand letterhead (Rupa Feeds or RK Feeds)
@@ -17,9 +17,10 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
   return (
     <div ref={ref} className="bill-doc bg-white px-8 py-8 text-zinc-900 sm:px-10">
       {/* letterhead */}
-      <header className="flex items-start justify-between gap-6">
-        <div className="flex min-w-0 items-start gap-4">
-          {brand.logo && <img src={brand.logo} alt={brand.name} className="h-[72px] w-auto max-w-[140px] flex-none object-contain" />}
+      {/* wraps on a phone (bill no. drops below); one row at print / PDF width */}
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="flex flex-[1_1_300px] items-start gap-4">
+          {brand.logo && <img src={brand.logo} alt={brand.name} className="h-[72px] w-auto max-w-[120px] flex-none object-contain" />}
           <div className="min-w-0">
             <p className="font-display text-[22px] font-bold leading-tight tracking-[0.1em]">{brand.name}</p>
             {brand.tagline && <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-amber-700">{brand.tagline}</p>}
@@ -37,7 +38,7 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
             )}
           </div>
         </div>
-        <div className="flex-none text-right">
+        <div className="ml-auto flex-none text-right">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-zinc-400">Bill no.</p>
           <p className="font-display text-[19px] font-bold leading-tight">{sale.billNo}</p>
           <p className="mt-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-zinc-400">Date</p>
@@ -63,7 +64,6 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
         <div className="text-right">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-400">Payment</p>
           <p className="mt-1 text-[14px] font-semibold">{paymentLabel(sale.paymentMode)}</p>
-          {sale.paymentMode === "credit" && sale.interestRate > 0 && <p className="text-zinc-600">Interest {sale.interestRate}% per month ({interestMethodShort(sale.interestMethod)}) on the balance</p>}
           {sale.paymentRef && <p className="text-zinc-600">Ref: {sale.paymentRef}</p>}
           {sale.vehicleNo && <p className="text-zinc-600">Vehicle: {sale.vehicleNo}</p>}
         </div>
@@ -96,8 +96,8 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
       </table>
 
       {/* totals */}
-      <div className="mt-5 flex items-start justify-between gap-8 border-t border-zinc-300 pt-4">
-        <div className="max-w-[340px] text-[12.5px] text-zinc-600">
+      <div className="mt-5 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-t border-zinc-300 pt-4">
+        <div className="max-w-[340px] flex-[1_1_220px] text-[12.5px] text-zinc-600">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-400">Amount in words</p>
           <p className="mt-1 font-medium text-zinc-800">{amountInWords(sale.total)}</p>
           {sale.notes && (
@@ -106,7 +106,7 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
             </p>
           )}
         </div>
-        <dl className="w-64 flex-none space-y-1.5 text-[13px]">
+        <dl className="ml-auto w-64 max-w-full flex-none space-y-1.5 text-[13px]">
           <Row label="Total bags" value={formatNumber(sale.totalBags)} />
           <Row label="Subtotal" value={formatMoney(sale.subtotal)} />
           {sale.discount > 0 && <Row label="Discount" value={`− ${formatMoney(sale.discount)}`} />}
@@ -124,14 +124,14 @@ export const BillDocument = forwardRef<HTMLDivElement, { sale: Sale; branch?: Bi
       </div>
 
       {/* signatures */}
-      <div className="mt-12 flex items-end justify-between gap-8">
-        <div className="w-56">
+      <div className="mt-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-8">
+        <div className="w-56 max-w-full">
           <div className="h-16" />
           <div className="border-t border-zinc-500 pt-1.5 text-center text-[12px] font-medium text-zinc-700">Customer Signature</div>
         </div>
-        <div className="flex items-end gap-3">
+        <div className="ml-auto flex min-w-0 items-end gap-3">
           <div className="flex-none">{brand.stamp ? <img src={brand.stamp} alt="Company stamp" className="h-[104px] w-[104px] object-contain" /> : <Seal name={brand.name} gstin={brand.gstin} />}</div>
-          <div className="w-52 text-center">
+          <div className="w-52 min-w-0 flex-[0_1_auto] text-center">
             <p className="text-[11px] font-semibold text-zinc-700">For {brand.name}</p>
             <div className="flex h-16 items-end justify-center">{branch?.signature && <img src={branch.signature} alt="Authorised signature" className="max-h-16 max-w-full object-contain" />}</div>
             <div className="border-t border-zinc-500 pt-1.5 text-[12px] font-medium text-zinc-700">{settings.signatoryLabel || "Authorised Signatory"}</div>

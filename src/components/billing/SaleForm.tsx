@@ -142,6 +142,10 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
         if (editId) {
           const s = await api<Sale>(`/api/billing/sales/${editId}`);
           if (!alive) return;
+          if (s.paymentMode !== "credit") {
+            setLoadError("Only credit bills can be edited. Paid bills are final — ask the super admin to delete and re-create it if it's wrong.");
+            return;
+          }
           setOriginal(s);
           setCustomer(customerFromSale(s));
           fillFromSale(s, true);
@@ -318,7 +322,8 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
 
   const branchName = meta?.branches.find((b) => String(b.id) === branchId)?.name;
   const err = (k: string) => errors[k] || undefined;
-  const modes = mode === "card" ? [...COUNTER_MODES, PAYMENT_MODES.find((m) => m.value === "card")!] : COUNTER_MODES;
+  // an existing credit bill stays credit (payments are taken on the bill)
+  const modes = editId ? COUNTER_MODES.filter((m) => m.value === "credit") : mode === "card" ? [...COUNTER_MODES, PAYMENT_MODES.find((m) => m.value === "card")!] : COUNTER_MODES;
   const laterPaid = original ? original.credit.paymentsTotal : 0;
   const method = interestMethod || (isInterestMethod(meta?.settings.defaultInterestMethod) ? meta!.settings.defaultInterestMethod : "simple");
 
@@ -639,7 +644,13 @@ export default function SaleForm({ editId, customerId, repeatSaleId }: { editId?
                     </button>
                   ))}
                 </div>
-                {err("paymentMode") && <p className="mt-1.5 text-[12.5px] font-medium text-red-600">{err("paymentMode")}</p>}
+                {err("paymentMode") ? (
+                  <p className="mt-1.5 text-[12.5px] font-medium text-red-600">{err("paymentMode")}</p>
+                ) : editId ? (
+                  <p className="mt-1.5 text-[12.5px] text-slate-500">To take money for this bill, use “Mark as paid” or “Part payment” on the bill.</p>
+                ) : mode !== "credit" ? (
+                  <p className="mt-1.5 text-[12.5px] text-slate-500">Paid bills can&apos;t be edited after saving — only credit bills can.</p>
+                ) : null}
               </fieldset>
 
               {mode === "credit" && (

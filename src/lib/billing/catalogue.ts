@@ -8,8 +8,10 @@ import { feedName, toPaise, type FeedProduct, type StockMove } from "./shared";
 /**
  * Feed types (the counter's catalogue) and stock per branch.
  * Stock in hand = stock received / corrected (stock_moves) − bags sold on
- * bills (sale_items.product_id). Because sales are counted live, editing or
- * deleting a bill puts the bags back automatically.
+ * bills (sale_items.product_id). Stock tracking of a feed at a branch starts
+ * with its first stock entry: bills created before that aren't taken out
+ * (they were sold from stock nobody had entered). Because sales are counted
+ * live, editing or deleting a bill puts the bags back automatically.
  */
 
 function requireDb() {
@@ -34,9 +36,13 @@ async function stockMap(branch: number | null): Promise<Map<number, Record<numbe
   const [moves, sold] = await Promise.all([
     query<QtyRow>(`SELECT branch_id, product_id, SUM(qty) AS q FROM stock_moves${where} GROUP BY branch_id, product_id`, p),
     query<QtyRow>(
-      `SELECT s.branch_id, i.product_id, SUM(i.bags) AS q FROM sale_items i JOIN sales s ON s.id = i.sale_id
-       WHERE i.product_id IS NOT NULL${swhere} GROUP BY s.branch_id, i.product_id`,
-      p
+      `SELECT s.branch_id, i.product_id, SUM(i.bags) AS q
+       FROM sale_items i
+       JOIN sales s ON s.id = i.sale_id
+       JOIN (SELECT branch_id, product_id, MIN(created_at) AS since FROM stock_moves${where} GROUP BY branch_id, product_id) f
+         ON f.branch_id = s.branch_id AND f.product_id = i.product_id
+       WHERE s.created_at >= f.since${swhere} GROUP BY s.branch_id, i.product_id`,
+      branch ? [branch, branch] : []
     ),
   ]);
   const map = new Map<number, Record<number, number>>();
@@ -148,17 +154,19 @@ export async function deleteProduct(user: AppUser, id: number) {
 }
 
 /**
- * Super admin: stock received (`in`, adds `qty` bags) or a stock count
+ * Stock received (`in`, adds `qty` bags) or, super admin only, a stock count
  * (`count`, sets the stock in hand to `qty` by recording the difference).
+ * Branch staff can add stock received at their own branch.
  */
 export async function addStock(user: AppUser, body: Record<string, unknown>) {
   requireDb();
-  requireSuper(user);
   const fields: Record<string, string> = {};
-  const branchId = Number(body.branchId);
+  const isStaff = user.role === "staff";
+  const branchId = isStaff ? (readScope(user) as number) : Number(body.branchId);
   const productId = Number(body.productId);
   const qty = Number(body.qty);
   const kind = body.kind === "count" ? "count" : "in";
+  if (isStaff && kind === "count") throw new ApiError(403, "FORBIDDEN", "Only the super admin can correct a stock count. Add the bags received instead.");
   const movedOn = str(body.movedOn, 10) || todayYmd();
   if (!Number.isInteger(branchId) || branchId <= 0) fields.branchId = "Choose the branch.";
   if (!Number.isInteger(productId) || productId <= 0) fields.productId = "Choose the feed type.";

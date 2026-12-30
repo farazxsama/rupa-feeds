@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Download, HandCoins, Hash, Pencil, Percent, Printer, Repeat2, Trash2, UserRound } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, HandCoins, Hash, Pencil, Percent, Printer, Repeat2, Trash2, UserRound } from "lucide-react";
 import { AdminApiError, api, errorMessage } from "@/components/admin/api";
 import { useToast } from "@/components/admin/Toast";
 import { Badge, Button, Card, ConfirmDialog, FormSkeleton, InfoTip, Modal, Notice } from "@/components/admin/ui";
@@ -14,7 +14,7 @@ import { BillDocument } from "./BillDocument";
 import { PaymentModal, type PaymentDraft } from "./PaymentModal";
 import { LedgerTable } from "./LedgerTable";
 import { downloadPdf } from "./pdf";
-import { BRANDS, INTEREST_METHODS, interestMethodShort, formatDay, formatMoney, formatPhone, type Sale } from "@/lib/billing/shared";
+import { BRANDS, INTEREST_METHODS, creditLedger, interestMethodShort, formatDay, formatMoney, formatPhone, type Sale } from "@/lib/billing/shared";
 
 /** One bill: printable / downloadable bill of supply + actions + payment and interest ledger. */
 export default function BillView({ id, autoPrint }: { id: number; autoPrint?: boolean }) {
@@ -117,6 +117,11 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
   const isSuper = meta.user.role === "super_admin";
   const c = sale.credit;
   const hasLedger = c.credit > 0 || sale.payments.length > 0;
+  /** Only credit bills can be changed after they're made; paid bills are final. */
+  const canEdit = sale.paymentMode === "credit";
+  const lastPayment = sale.payments.length ? sale.payments.reduce((a, p) => (p.paidOn > a.paidOn ? p : a)) : null;
+  const balanceOn = (date: string) =>
+    creditLedger({ saleDate: sale.saleDate, total: sale.total, initialPaid: sale.initialPaid, ratePct: sale.interestRate, method: sale.interestMethod, payments: sale.payments, asOf: date }).outstanding;
 
   return (
     <div className="mx-auto max-w-[880px]">
@@ -125,17 +130,14 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
           <ArrowLeft size={16} aria-hidden="true" /> All bills
         </Link>
         <div className="flex flex-wrap gap-2">
-          {c.outstanding > 0 && (
-            <Button variant="secondary" icon={<HandCoins size={16} aria-hidden="true" />} onClick={() => setPayment({ amount: "", paidOn: meta.today, mode: "cash", note: "" })}>
-              Record payment
-            </Button>
-          )}
           <Button variant="secondary" icon={<Repeat2 size={16} aria-hidden="true" />} onClick={() => router.push(`/billing?repeat=${sale.id}`)}>
             Repeat
           </Button>
-          <Button variant="secondary" icon={<Pencil size={15} aria-hidden="true" />} onClick={() => router.push(`/billing/sales/${sale.id}/edit`)}>
-            Edit
-          </Button>
+          {canEdit && (
+            <Button variant="secondary" icon={<Pencil size={15} aria-hidden="true" />} onClick={() => router.push(`/billing/sales/${sale.id}/edit`)}>
+              Edit
+            </Button>
+          )}
           {isSuper && (
             <Button variant="ghost" className="!text-red-600 hover:!bg-red-50" icon={<Trash2 size={15} aria-hidden="true" />} onClick={() => setDelOpen(true)}>
               Delete
@@ -181,6 +183,34 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
         </button>
       </div>
 
+      {/* credit: take a payment / mark as paid (screen only) */}
+      {hasLedger && c.outstanding > 0 && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl bg-amber-50 px-5 py-4 ring-1 ring-amber-200 sm:flex-row sm:items-center sm:gap-5 print:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-amber-800">Balance due today</p>
+            <p className="text-[24px] font-bold tabular-nums text-amber-950">{formatMoney(c.outstanding)}</p>
+            <p className="text-[12.5px] text-amber-900/80">
+              {c.interestDue > 0 ? `Bill ${formatMoney(c.principalDue)} + interest ${formatMoney(c.interestDue)}` : "No interest added yet"}
+              {c.nextInterestOn && <> · next interest on {formatDay(c.nextInterestOn)}</>}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button variant="secondary" onClick={() => setPayment({ amount: "", paidOn: meta.today, mode: "cash", note: "" })}>
+              Part payment
+            </Button>
+            <Button icon={<HandCoins size={16} aria-hidden="true" />} onClick={() => setPayment({ amount: "", paidOn: meta.today, mode: "cash", note: "", full: true })}>
+              Mark as paid
+            </Button>
+          </div>
+        </div>
+      )}
+      {sale.paymentMode === "credit" && c.outstanding <= 0 && lastPayment && (
+        <div className="mb-4 flex items-center gap-2 rounded-2xl bg-emerald-50 px-5 py-3 text-[13.5px] font-semibold text-emerald-800 ring-1 ring-emerald-200 print:hidden">
+          <CheckCircle2 size={17} aria-hidden="true" /> Paid in full on {formatDay(lastPayment.paidOn)}
+          {c.interestPaid > 0 && <span className="font-normal text-emerald-700"> · incl. {formatMoney(c.interestPaid)} interest</span>}
+        </div>
+      )}
+
       <Card className="overflow-hidden print:rounded-none print:shadow-none print:ring-0">
         <BillDocument ref={docRef} sale={sale} branch={branch} settings={meta.settings} />
       </Card>
@@ -196,7 +226,7 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
             <h2 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
               <Percent size={16} className="text-dash-700" aria-hidden="true" /> Payments & interest
               <InfoTip label="How interest works">
-                {INTEREST_METHODS.find((m) => m.value === sale.interestMethod)?.hint} Interest falls at the end of its day, so a payment made that day avoids it. A payment first clears interest, then the
+                {INTEREST_METHODS.find((m) => m.value === sale.interestMethod)?.hint} A month's interest is due on its date, so a payment made that day includes it. A payment first clears interest, then the
                 balance. Editing a payment or the bill recalculates everything.
               </InfoTip>
             </h2>
@@ -241,7 +271,8 @@ export default function BillView({ id, autoPrint }: { id: number; autoPrint?: bo
             </>
           )
         }
-        fullAmount={payment?.id ? undefined : c.outstanding}
+        title={payment?.full ? "Mark the bill as paid" : undefined}
+        fullAmountOn={payment?.id ? undefined : balanceOn}
         onSave={async (d) => {
           const body = { amount: d.amount, paidOn: d.paidOn, mode: d.mode, note: d.note };
           const next = d.id
